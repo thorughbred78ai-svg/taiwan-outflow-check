@@ -119,6 +119,10 @@ curl http://127.0.0.1:8905/                                   # 首次連線喚�
 - 抽水機檢核未含揚程、泵曲線、啟停水位與電力備援
 - 僅綁 127.0.0.1、無登入；對外提供服務前請自行加反向代理與存取控制
 
+## Telegram 查詢與推播範例
+
+[`telegram/`](telegram/) 提供標準函式庫 Python Bot 範例：`/threshold`、`/estimate`、`/resources`、`/case` 指令查詢、`/status` 狀態查詢與訂閱變更推播（snapshot 去重）。token 只走環境變數、chat id 白名單，詳見 [telegram/README.md](telegram/README.md)。
+
 ---
 
 ## English
@@ -214,6 +218,10 @@ The global allocator is [mimalloc](https://github.com/microsoft/mimalloc) (featu
 - Single rectangular pond with orifice/weir outlet only; no infiltration, evaporation, ponds in series, conduit hydraulics, tailwater effects or sediment volume
 - Pump check excludes head, pump curves, start/stop levels and power backup
 - Binds 127.0.0.1 only with no login; add a reverse proxy and access control before exposing it
+
+## Telegram query & push example
+
+[`telegram/`](telegram/) contains a standard-library Python bot example: `/threshold`, `/estimate`, `/resources`, `/case` queries, `/status`, plus subscription change pushes (snapshot de-duplication). Token via environment only, chat-ID allow-list; see [telegram/README.md](telegram/README.md).
 
 <!-- related-projects -->
 ## AI Agent / Skill / MCP
