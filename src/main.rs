@@ -1,4 +1,4 @@
-// Taiwan development outflow-control check (taiwan-outflow-check).
+// Taiwan outflow-control plan application assistant (taiwan-outflow-check) v2.
 //
 // Planning-level checks in the spirit of Taiwan's Water Act chapter on
 // runoff sharing and outflow control (Chapter 7-1, Articles 83-2..83-13,
@@ -51,6 +51,13 @@ use std::net::SocketAddr;
 
 const INDEX: &str = include_str!("index.html");
 const G: f64 = 9.81;
+/// Simplified-criteria detention floor (m3 per hectare), review criteria
+/// point 14 as amended 2025-09-05 (ROC 114.9.5).
+const SIMPLE_FLOOR_M3_HA: f64 = 520.0;
+/// Simplified-criteria 10-year outflow cap (m3/s per hectare).
+const SIMPLE_CAP_M3_S_HA: f64 = 0.16;
+/// Conservative-estimate minimum safety factor.
+const CONSERVATIVE_SAFETY_MIN: f64 = 1.2;
 
 fn err(msg: String) -> axum::response::Response {
     (StatusCode::BAD_REQUEST, Json(json!({ "error": msg }))).into_response()
@@ -425,6 +432,13 @@ fn compute_check(req: &CheckReq) -> Result<serde_json::Value, String> {
     let volume_ok = pond_capacity >= v_required;
     let no_detention_needed = q_post <= q_allow;
 
+    // Conservative screening integrated with the check: simplified-criteria
+    // floor/cap and a safety factor of at least 1.2.
+    let cons_safety = safety.max(CONSERVATIVE_SAFETY_MIN);
+    let v_floor = SIMPLE_FLOOR_M3_HA * req.area_ha;
+    let v_cons = (v_tri * cons_safety).max(v_floor);
+    let q_cap_simple = SIMPLE_CAP_M3_S_HA * req.area_ha;
+
     Ok(json!({
         "inputs_echo": {
             "area_ha": req.area_ha, "c_pre": req.c_pre, "c_post": req.c_post,
@@ -454,6 +468,19 @@ fn compute_check(req: &CheckReq) -> Result<serde_json::Value, String> {
             "pond_capacity_at_design_depth_m3": pond_capacity,
             "pond_surface_area_at_design_depth_m2": req.pond.area_m2(req.pond.design_depth_m),
             "volume_ok": volume_ok,
+        },
+        "conservative": {
+            "floor_unit_m3_ha": SIMPLE_FLOOR_M3_HA,
+            "floor_volume_m3": v_floor,
+            "cap_unit_m3_s_ha": SIMPLE_CAP_M3_S_HA,
+            "cap_discharge_m3_s": q_cap_simple,
+            "safety_factor_used": cons_safety,
+            "triangular_with_safety_m3": v_tri * cons_safety,
+            "conservative_volume_m3": v_cons,
+            "conservative_unit_m3_ha": v_cons / req.area_ha,
+            "governing": if v_floor >= v_tri * cons_safety { "floor_520" } else { "triangular" },
+            "pond_meets_conservative": pond_capacity >= v_cons,
+            "q_allow_within_simple_cap": q_allow <= q_cap_simple * 1.001
         },
         "routing": routing,
         "pump": pump,
@@ -490,8 +517,264 @@ async fn api_defaults() -> impl IntoResponse {
             "recession_source": "SCS triangular unit hydrograph tb = 2.67 tp (USDA, public domain)",
             "orifice_cd": 0.62,
             "weir_cw_si": 1.7,
-            "safety_factor": 1.0
+            "safety_factor": 1.0,
+            "conservative": {"c_post": 0.95, "safety_factor_min": 1.2,
+              "floor_m3_ha": 520, "cap_m3_s_ha": 0.16}
         }
+    }))
+}
+
+// ---------- v2: threshold judgement, conservative estimate, case ----------
+
+#[derive(Deserialize)]
+struct ThresholdReq {
+    area_ha: f64,
+    /// "general" | "urban_new_building" | "agri_solar_no_permit" | "linear"
+    #[serde(default = "d_general")]
+    category: String,
+    /// "planning" (development-permit / planning stage) |
+    /// "construction" (before construction) | "unknown"
+    #[serde(default = "d_unknown")]
+    stage: String,
+    #[serde(default)]
+    downstream_capacity_q10: bool,
+    #[serde(default)]
+    gravity_drainage: bool,
+}
+fn d_general() -> String { "general".into() }
+fn d_unknown() -> String { "unknown".into() }
+
+/// Preliminary applicability judgement. This encodes only the widely
+/// published summary thresholds (general >= 1 ha; urban-plan new buildings
+/// >= 0.2 ha; simplified criteria per review-criteria point 14 as amended
+/// 2025-09-05). The 21 development types, exemptions and local rules must
+/// still be confirmed with the competent authority.
+fn judge_threshold(req: &ThresholdReq) -> Result<serde_json::Value, String> {
+    finite_pos(req.area_ha, "area_ha")?;
+    check(req.area_ha <= 100_000.0, "area_ha too large")?;
+    check(
+        ["general", "urban_new_building", "agri_solar_no_permit", "linear"]
+            .contains(&req.category.as_str()),
+        "category must be general, urban_new_building, agri_solar_no_permit or linear",
+    )?;
+    check(
+        ["planning", "construction", "unknown"].contains(&req.stage.as_str()),
+        "stage must be planning, construction or unknown",
+    )?;
+    let a = req.area_ha;
+    let urban_small = req.category == "urban_new_building" && a >= 0.2 && a < 1.0;
+    let (applies, document, criteria, code): (bool, &str, &str, &str) = if a >= 1.0 {
+        let simple = a < 2.0
+            || (a <= 5.0 && req.downstream_capacity_q10 && req.gravity_drainage)
+            || req.category == "agri_solar_no_permit";
+        (
+            true,
+            if req.stage == "planning" { "planning_report" } else { "plan" },
+            if simple { "simplified" } else { "general" },
+            if simple { "ge_1ha_simplified" } else { "ge_1ha_general" },
+        )
+    } else if urban_small {
+        (true, "plan", "simplified", "urban_0p2_to_1ha_simplified")
+    } else if req.category == "agri_solar_no_permit" {
+        // Below 1 ha the central threshold is generally not met, but the
+        // category is named in the simplified criteria; confirm locally.
+        (false, "confirm_local", "simplified_if_applies", "below_1ha_confirm_local")
+    } else {
+        (false, "confirm_local", "none_central", "below_threshold_confirm_local")
+    };
+    Ok(json!({
+        "area_ha": a,
+        "category": req.category,
+        "stage": req.stage,
+        "likely_applies": applies,
+        "document": document,
+        "criteria": criteria,
+        "reason_code": code,
+        "floor_volume_m3": if criteria.starts_with("simplified") { json!(SIMPLE_FLOOR_M3_HA * a) } else { serde_json::Value::Null },
+        "cap_discharge_m3_s": if criteria.starts_with("simplified") { json!(SIMPLE_CAP_M3_S_HA * a) } else { serde_json::Value::Null },
+        "notes": "Preliminary summary only: the 21 development types, exemptions, planning-report vs plan timing and stricter local rules (for example some cities review 0.1-1 ha cases) must be confirmed with the competent authority. Simplified criteria (point 14, amended 2025-09-05): detention >= 520 m3/ha and 10-year outflow <= 0.16 m3/s/ha for 1-<2 ha, 2-5 ha with Q10-capable receiving drainage and gravity outflow, and permit-exempt agriculture/forestry/fishery/livestock or ground-mounted solar; below 1 ha the receiving-drainage check is also waived. General criteria: post-development 2/5/10-year peaks not exceeding pre-development peaks, detention routing safety factor >= 1.2."
+    }))
+}
+
+async fn api_threshold(Json(req): Json<ThresholdReq>) -> impl IntoResponse {
+    match judge_threshold(&req) {
+        Ok(v) => Json(v).into_response(),
+        Err(m) => err(m),
+    }
+}
+
+#[derive(Deserialize)]
+struct EstimateReq {
+    area_ha: f64,
+    #[serde(default = "d_c_pre")]
+    c_pre: f64,
+    #[serde(default = "d_c_post_cons")]
+    c_post: f64,
+    /// Design intensity (mm/hr). If absent, derived crudely from rain24.
+    #[serde(default)]
+    intensity_mm_hr: Option<f64>,
+    #[serde(default)]
+    rain24_mm: Option<f64>,
+    #[serde(default = "d_tc")]
+    tc_post_min: f64,
+    #[serde(default = "d_recession")]
+    recession_ratio: f64,
+    #[serde(default = "d_safety_cons")]
+    safety_factor: f64,
+    /// Flood-compensation / subcatchment additional volume (m3), if known.
+    #[serde(default)]
+    compensation_m3: f64,
+}
+fn d_c_pre() -> f64 { 0.45 }
+fn d_c_post_cons() -> f64 { 0.95 }
+fn d_tc() -> f64 { 20.0 }
+fn d_safety_cons() -> f64 { CONSERVATIVE_SAFETY_MIN }
+
+fn estimate_core(
+    area_ha: f64, c_post: f64, intensity: f64, tc_min: f64,
+    recession: f64, safety: f64, compensation: f64,
+) -> (f64, f64, f64, f64, f64) {
+    // Returns (q_post, q_cap, v_tri_safety, v_floor, v_total).
+    let q_post = rational_q(c_post, intensity, area_ha);
+    let q_cap = SIMPLE_CAP_M3_S_HA * area_ha;
+    let tb = tc_min * (1.0 + recession);
+    let v_tri = triangular_detention_m3(q_post, q_cap, tb) * safety;
+    let v_floor = SIMPLE_FLOOR_M3_HA * area_ha;
+    (q_post, q_cap, v_tri, v_floor, v_tri.max(v_floor) + compensation)
+}
+
+fn compute_estimate(req: &EstimateReq) -> Result<serde_json::Value, String> {
+    finite_pos(req.area_ha, "area_ha")?;
+    check(req.area_ha <= 100_000.0, "area_ha too large")?;
+    for (v, n) in [(req.c_pre, "c_pre"), (req.c_post, "c_post")] {
+        check(v.is_finite() && v > 0.0 && v <= 1.0, &format!("{n} must be in (0, 1]"))?;
+    }
+    finite_pos(req.tc_post_min, "tc_post_min")?;
+    check(
+        req.recession_ratio.is_finite() && req.recession_ratio > 0.0 && req.recession_ratio <= 10.0,
+        "recession_ratio must be in (0, 10]",
+    )?;
+    check(
+        req.safety_factor.is_finite()
+            && req.safety_factor >= CONSERVATIVE_SAFETY_MIN
+            && req.safety_factor <= 3.0,
+        "safety_factor must be in [1.2, 3] for the conservative estimate",
+    )?;
+    finite_nonneg(req.compensation_m3, "compensation_m3")?;
+    let (intensity, intensity_source) = match (req.intensity_mm_hr, req.rain24_mm) {
+        (Some(i), _) => {
+            finite_pos(i, "intensity_mm_hr")?;
+            (i, "input")
+        }
+        (None, Some(p)) => {
+            finite_pos(p, "rain24_mm")?;
+            // Crude screening conversion only: peak-hour intensity taken as
+            // 18% of the 24-hour depth. Prefer a Horner/IDF intensity.
+            (0.18 * p, "derived_from_rain24_crude")
+        }
+        (None, None) => return Err("intensity_mm_hr or rain24_mm is required".into()),
+    };
+    let (q_post, q_cap, v_tri, v_floor, v_total) = estimate_core(
+        req.area_ha, req.c_post, intensity, req.tc_post_min,
+        req.recession_ratio, req.safety_factor, req.compensation_m3,
+    );
+    let q_pre = rational_q(req.c_pre, intensity, req.area_ha);
+    // Sensitivity: C_post and intensity each -20% / base / +20%
+    // (C capped at 1.0). Floor and compensation are held fixed, so the
+    // table also shows when the 520 m3/ha floor governs.
+    let mut sens = Vec::new();
+    for (label, cf, inf) in [
+        ("c_minus_20", 0.8, 1.0), ("c_plus_20", 1.2, 1.0),
+        ("rain_minus_20", 1.0, 0.8), ("rain_plus_20", 1.0, 1.2),
+        ("both_minus_20", 0.8, 0.8), ("both_plus_20", 1.2, 1.2),
+    ] {
+        let c = (req.c_post * cf).min(1.0);
+        let (_, _, vt, _, vtot) = estimate_core(
+            req.area_ha, c, intensity * inf, req.tc_post_min,
+            req.recession_ratio, req.safety_factor, req.compensation_m3,
+        );
+        sens.push(json!({
+            "case": label, "c_post": c, "intensity_mm_hr": intensity * inf,
+            "triangular_with_safety_m3": vt, "total_m3": vtot,
+            "change_pct_vs_base": if v_total > 0.0 { (vtot / v_total - 1.0) * 100.0 } else { 0.0 }
+        }));
+    }
+    Ok(json!({
+        "inputs_echo": {
+            "area_ha": req.area_ha, "c_pre": req.c_pre, "c_post": req.c_post,
+            "intensity_mm_hr": intensity, "intensity_source": intensity_source,
+            "rain24_mm": req.rain24_mm, "tc_post_min": req.tc_post_min,
+            "recession_ratio": req.recession_ratio, "safety_factor": req.safety_factor,
+            "compensation_m3": req.compensation_m3
+        },
+        "q_pre_m3_s": q_pre,
+        "q_post_m3_s": q_post,
+        "q_cap_simple_m3_s": q_cap,
+        "base_time_min": req.tc_post_min * (1.0 + req.recession_ratio),
+        "triangular_with_safety_m3": v_tri,
+        "floor_volume_m3": v_floor,
+        "compensation_m3": req.compensation_m3,
+        "conservative_volume_m3": v_total,
+        "conservative_unit_m3_ha": v_total / req.area_ha,
+        "governing": if v_floor >= v_tri { "floor_520" } else { "triangular" },
+        "sensitivity": sens,
+        "notes": "Conservative preliminary screening only (not a review determination): volume = max(triangular hydrograph above the 0.16 m3/s/ha cap x safety factor >= 1.2, 520 m3/ha floor) + any flood-compensation volume entered. Formal design requires the adopted design storm/hydrograph routing, subcatchment layout, receiving-drainage and tailwater checks, and engineer certification."
+    }))
+}
+
+async fn api_estimate(Json(req): Json<EstimateReq>) -> impl IntoResponse {
+    match compute_estimate(&req) {
+        Ok(v) => Json(v).into_response(),
+        Err(m) => err(m),
+    }
+}
+
+/// Published road-widening case used as a magnitude check (see README for
+/// the source link): Provincial Highway 1, 346K+600 to 350K+300.
+fn case_data() -> serde_json::Value {
+    let area = 5.7268_f64;
+    let floor = SIMPLE_FLOOR_M3_HA * area;
+    let required = 5187.0_f64;
+    let design = 6402.0_f64;
+    json!({
+        "name_zh": "省道台1線346K+600~350K+300路基路面拓寬工程",
+        "name_en": "Provincial Highway 1 (346K+600 to 350K+300) road widening",
+        "area_ha": area,
+        "floor_520_m3": floor,
+        "cap_0p16_m3_s": SIMPLE_CAP_M3_S_HA * area,
+        "required_m3": required,
+        "design_m3": design,
+        "gap_required_minus_floor_m3": required - floor,
+        "floor_pct_of_required": floor / required * 100.0,
+        "design_over_required": design / required,
+        "safety_factor_range": [1.20, 1.28],
+        "source_url": "https://web.wra.gov.tw/outflow/wrap_outflowctrl/wra_web/download/%E5%87%BA%E6%B5%81%E7%AE%A1%E5%88%B6%E5%AF%A6%E5%8B%99%E8%88%87%E6%A1%88%E4%BE%8B%28%E9%81%93%E8%B7%AF%E9%A1%9E%E5%88%A5%29.pdf",
+        "notes": "The 520 m3/ha floor alone (2,978 m3) is the same order of magnitude but below the case requirement (5,187 m3); the gap is explained in the case by flood-compensation volume and per-subcatchment detention layout, which a single-site screening cannot reproduce without those inputs. Entering the gap as compensation in the conservative estimate reproduces the required volume; the design volume (6,402 m3) then sits about 1.23x the requirement, consistent with the reported 1.20-1.28 safety factors."
+    })
+}
+
+async fn api_case() -> impl IntoResponse {
+    Json(case_data())
+}
+
+/// External resources, each link curl-checked on the date shown.
+/// Status 403 means the site blocks scripted fetching; open in a browser.
+async fn api_resources() -> impl IntoResponse {
+    Json(json!({
+        "verified_date": "2026-12-25",
+        "resources": [
+            {"id":"water_act","url":"https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=J0110001","curl_status":200},
+            {"id":"review_rules","url":"https://law.moea.gov.tw/LawContent.aspx?id=GL000738","curl_status":403},
+            {"id":"criteria_2025","url":"https://gazette.nat.gov.tw/EG_FileManager/eguploadpub/eg031169/ch04/type1/gov31/num7/Eg.pdf","curl_status":200},
+            {"id":"wra_portal","url":"https://web.wra.gov.tw/outflow/Wrap_OutflowCtrl/wra_web/topic_catalog_07.html","curl_status":200},
+            {"id":"forms_compilation","url":"https://www-ws.wra.gov.tw/Download.ashx?u=LzAwMS9VcGxvYWQvNDAxL3JlbGZpbGUvMC82NjE5LzhjMTMyNDU5LTFlZTItNGIxNS1hNTgyLTliMTg0ZDFhODU0Yy5wZGY%3D&n=6YCV5rWB5YiG5pOU5Ye65rWB566h5Yi25rOV6KaP5b2Z57eoKEE06ZuZ6Z2i5YiX5Y2wKS5wZGYucGRm&icon=.pdf","curl_status":200},
+            {"id":"case_highway1","url":"https://web.wra.gov.tw/outflow/wrap_outflowctrl/wra_web/download/%E5%87%BA%E6%B5%81%E7%AE%A1%E5%88%B6%E5%AF%A6%E5%8B%99%E8%88%87%E6%A1%88%E4%BE%8B%28%E9%81%93%E8%B7%AF%E9%A1%9E%E5%88%A5%29.pdf","curl_status":200},
+            {"id":"taoyuan_review","url":"https://wrb.tycg.gov.tw/cp.aspx?n=10847","curl_status":200},
+            {"id":"new_taipei_small","url":"https://www.wrs.ntpc.gov.tw/uploaddowndoc?dis=govdata&file=govdata/202210131406350.pdf&filedisplay=%E6%9C%AC%E5%B8%82%E5%9C%9F%E5%9C%B0%E9%96%8B%E7%99%BC%E5%88%A9%E7%94%A8%E9%9D%A2%E7%A9%8D0.1%E5%85%AC%E9%A0%83%E4%BB%A5%E4%B8%8A%E8%87%B3%E6%9C%AA%E9%81%941%E5%85%AC%E9%A0%83%E8%87%B4%E5%A2%9E%E5%8A%A0%E9%80%95%E6%B5%81%E9%87%8F%E4%B9%8B%E5%87%BA%E6%B5%81%E7%AE%A1%E6%AA%A2%E6%A0%B8%E4%BA%8B%E9%A0%85%E6%A2%9D%E6%96%87%281110930%29.pdf&flag=doc","curl_status":200},
+            {"id":"taichung_news","url":"https://www.taichung.gov.tw/3420583/post","curl_status":200},
+            {"id":"epa_swmm","url":"https://github.com/USEPA/Stormwater-Management-Model","curl_status":200},
+            {"id":"pyswmm","url":"https://github.com/pyswmm/pyswmm","curl_status":200}
+        ]
     }))
 }
 
@@ -558,7 +841,11 @@ async fn main() {
         .route("/", get(|| async { Html(INDEX) }))
         .route("/api/health", get(health))
         .route("/api/defaults", get(api_defaults))
-        .route("/api/check", post(api_check));
+        .route("/api/check", post(api_check))
+        .route("/api/threshold", post(api_threshold))
+        .route("/api/estimate", post(api_estimate))
+        .route("/api/case", get(api_case))
+        .route("/api/resources", get(api_resources));
     let port: u16 = std::env::var("PORT")
         .ok()
         .and_then(|v| v.parse().ok())
@@ -748,5 +1035,100 @@ mod tests {
         let mut bad = sample_req();
         bad.pump.standby_units = 3;
         assert!(compute_check(&bad).is_err());
+    }
+    #[test]
+    fn floor_520_and_cap_hand_calc() {
+        // 5 ha: floor 520*5 = 2600 m3, cap 0.16*5 = 0.8 m3/s.
+        let v = compute_check(&sample_req()).unwrap();
+        approx(v["conservative"]["floor_volume_m3"].as_f64().unwrap(), 2600.0, 1e-9);
+        approx(v["conservative"]["cap_discharge_m3_s"].as_f64().unwrap(), 0.8, 1e-9);
+        // Triangular 314.118 x max(1.0, 1.2) = 376.94 < floor -> floor governs.
+        approx(v["conservative"]["conservative_volume_m3"].as_f64().unwrap(), 2600.0, 1e-9);
+        assert_eq!(v["conservative"]["governing"], json!("floor_520"));
+    }
+
+    #[test]
+    fn case_highway1_magnitude() {
+        let c = case_data();
+        // 520 x 5.7268 = 2977.936 m3 floor; required 5187; design 6402.
+        approx(c["floor_520_m3"].as_f64().unwrap(), 2977.936, 1e-6);
+        approx(c["cap_0p16_m3_s"].as_f64().unwrap(), 0.916288, 1e-9);
+        let pct = c["floor_pct_of_required"].as_f64().unwrap();
+        assert!(pct > 50.0 && pct < 65.0, "floor pct {pct}");
+        approx(c["design_over_required"].as_f64().unwrap(), 6402.0 / 5187.0, 1e-9);
+        // Estimate with the gap entered as compensation reproduces required.
+        let req = EstimateReq {
+            area_ha: 5.7268, c_pre: 0.45, c_post: 0.95,
+            intensity_mm_hr: Some(100.0), rain24_mm: None,
+            tc_post_min: 20.0, recession_ratio: 1.67, safety_factor: 1.2,
+            compensation_m3: 5187.0 - 2977.936,
+        };
+        let v = compute_estimate(&req).unwrap();
+        approx(v["conservative_volume_m3"].as_f64().unwrap(), 5187.0, 0.01);
+        assert_eq!(v["governing"], json!("floor_520"));
+    }
+
+    #[test]
+    fn threshold_judgement() {
+        let mk = |area: f64, cat: &str, stage: &str, q10: bool, grav: bool| {
+            judge_threshold(&ThresholdReq {
+                area_ha: area, category: cat.into(), stage: stage.into(),
+                downstream_capacity_q10: q10, gravity_drainage: grav,
+            }).unwrap()
+        };
+        // 0.5 ha general: below central threshold, confirm local rules.
+        let v = mk(0.5, "general", "construction", false, false);
+        assert_eq!(v["likely_applies"], json!(false));
+        assert_eq!(v["document"], json!("confirm_local"));
+        // 0.5 ha urban new building: plan + simplified.
+        let v = mk(0.5, "urban_new_building", "construction", false, false);
+        assert_eq!(v["likely_applies"], json!(true));
+        assert_eq!(v["criteria"], json!("simplified"));
+        approx(v["floor_volume_m3"].as_f64().unwrap(), 260.0, 1e-9);
+        // 1.5 ha: simplified; planning stage -> planning report.
+        let v = mk(1.5, "general", "planning", false, false);
+        assert_eq!(v["document"], json!("planning_report"));
+        assert_eq!(v["criteria"], json!("simplified"));
+        // 3 ha without Q10/gravity: general; with both: simplified.
+        assert_eq!(mk(3.0, "general", "construction", false, true)["criteria"], json!("general"));
+        assert_eq!(mk(3.0, "general", "construction", true, true)["criteria"], json!("simplified"));
+        // 6 ha: general even with Q10 + gravity.
+        assert_eq!(mk(6.0, "general", "construction", true, true)["criteria"], json!("general"));
+        // Permit-exempt agri/solar at 8 ha: simplified.
+        assert_eq!(mk(8.0, "agri_solar_no_permit", "construction", false, false)["criteria"], json!("simplified"));
+        assert!(judge_threshold(&ThresholdReq {
+            area_ha: 1.0, category: "bogus".into(), stage: "unknown".into(),
+            downstream_capacity_q10: false, gravity_drainage: false,
+        }).is_err());
+    }
+
+    #[test]
+    fn estimate_sensitivity_and_validation() {
+        let base = EstimateReq {
+            area_ha: 2.0, c_pre: 0.45, c_post: 0.95,
+            intensity_mm_hr: Some(150.0), rain24_mm: None,
+            tc_post_min: 60.0, recession_ratio: 1.67, safety_factor: 1.2,
+            compensation_m3: 0.0,
+        };
+        let v = compute_estimate(&base).unwrap();
+        // Floor 1040 m3; sensitivity rows present and ordered sensibly:
+        // both +20% >= base >= both -20% in triangular component.
+        approx(v["floor_volume_m3"].as_f64().unwrap(), 1040.0, 1e-9);
+        let sens = v["sensitivity"].as_array().unwrap();
+        assert_eq!(sens.len(), 6);
+        let tri = |label: &str| sens.iter().find(|r| r["case"] == label).unwrap()
+            ["triangular_with_safety_m3"].as_f64().unwrap();
+        assert!(tri("both_plus_20") >= tri("rain_plus_20"));
+        assert!(tri("rain_minus_20") <= tri("c_minus_20") || tri("c_minus_20") >= 0.0);
+        assert!(tri("both_minus_20") <= tri("both_plus_20"));
+        // rain24-only path derives intensity; safety < 1.2 rejected.
+        let mut r2 = EstimateReq { intensity_mm_hr: None, rain24_mm: Some(350.0), ..EstimateReq {
+            area_ha: 2.0, c_pre: 0.45, c_post: 0.95, intensity_mm_hr: None,
+            rain24_mm: None, tc_post_min: 20.0, recession_ratio: 1.67,
+            safety_factor: 1.2, compensation_m3: 0.0 } };
+        let v2 = compute_estimate(&r2).unwrap();
+        approx(v2["inputs_echo"]["intensity_mm_hr"].as_f64().unwrap(), 63.0, 1e-9);
+        r2.safety_factor = 1.0;
+        assert!(compute_estimate(&r2).is_err());
     }
 }

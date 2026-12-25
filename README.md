@@ -1,4 +1,4 @@
-# 台灣開發出流檢核工具（taiwan-outflow-check）
+# 台灣出流管制計畫申請輔助平台（taiwan-outflow-check）v2.0.0
 
 [繁體中文](#繁體中文) | [English](#english)
 
@@ -12,7 +12,13 @@
 
 創作者：HHHuang。授權：MIT（見 LICENSE）。台灣水資源開放系列 #6。
 
-Rust axum 單一服務（綁 `127.0.0.1:8905`，前端內嵌 binary、無外部依賴、免金鑰），做開發案出流管制的規劃級初估檢核：
+Rust axum 單一服務（綁 `127.0.0.1:8905`，前端內嵌 binary、無外部依賴、免金鑰）。v2.0.0 由檢核工具延伸為申請輔助平台，六個分頁：檢核計算、法規與門檻、申請流程與表格、資料檢核表、保守滯洪估算、案例驗證。
+
+- **法規查詢與門檻判斷**：條文摘要關鍵字搜尋（水利法 83-7~83-10、審核監督及免辦認定辦法、檢核基準 114.9.5 修正）；輸入面積/都市計畫樣態/階段，初步判斷需規劃書或計畫書、簡易或一般基準
+- **申請流程與表格**：登錄取號→目的事業受理轉送→審查→核定→開工→施工監督→完工檢查步驟圖；中央格式與桃園/新北/臺中連結彙整（標示 curl 驗證日期 2026-12-25）
+- **所需資料檢核表**：21 項可勾選（申請文件、技師證照、集水區排水路、暴雨量/Horner、CN 值、聯外通洪、外水位、設施布置圖等），進度 %、localStorage 保存、CSV/列印匯出
+- **保守滯洪量體初步估算**：保守預設開發後 C=0.95、安全係數 ≥1.2、簡易基準下限 520 m³/ha 與出流上限 0.16 m³/s/ha；`V = max(三角歷線量體×安全係數, 520×面積) + 淹水補償量`，含 C/雨量 ±20% 敏感度表，並整合進檢核計算結果與 CSV
+- **案例驗證**：省道台1線 346K+600~350K+300 拓寬（5.7268 ha，須留設約 5,187 m³、設計 6,402 m³、安全係數 1.20~1.28）；520 下限 2,978 m³ 同量級，差額以淹水補償與分區留設說明
 
 - **開發前/後尖峰流量**：合理化公式 `Q = C·I·A / 360`（Q：m³/s，I：mm/hr，A：公頃）；集水面積、開發前/後逕流係數、設計雨量強度與集流時間皆可手動輸入。強度 I 可由同系列 [taiwan-idf](https://github.com/thorughbred78ai-svg/taiwan-idf)（Horner 公式、埠 8902）估算後填入
 - **允許放流量 Qa 檢核**：三種訂定方式——開發前尖峰（逕流零增量概念）、單位面積允許放流量 × 面積、直接輸入 Qa；顯示超出量與需削減率
@@ -27,6 +33,15 @@ Rust axum 單一服務（綁 `127.0.0.1:8905`，前端內嵌 binary、無外部�
 
 法規背景：水利法第七章之一「逕流分擔與出流管制」（第 83-2 至 83-13 條，2018 年增訂），及「出流管制計畫書與規劃書審核監督及免辦認定辦法」「出流管制計畫書與規劃書檢核基準及洪峰流量計算方法」。實務上允許放流量（出流管制量 Qa）依聯外排水路通洪能力與重現期（如 Q10/Q5/Q2）等訂定，**各縣市標準、門檻不一且可能修正**；本工具所有參數皆可調整，**不宣稱符合任何審查標準**，正式送審前請向主管機關確認現行規定並經專業技師簽證檢核。
 
+### v2 法規摘要與連結（2026-12-25 curl 驗證）
+
+- 水利法第 83-7 至 83-10 條：[全國法規資料庫](https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=J0110001)（curl 200）
+- 出流管制計畫書與規劃書審核監督及免辦認定辦法：[經濟部主管法規](https://law.moea.gov.tw/LawContent.aspx?id=GL000738)（curl 403，網站阻擋程式抓取，請以瀏覽器開啟）
+- 檢核基準及洪峰流量計算方法 114.9.5 修正（第十四、十五點）：[行政院公報 PDF](https://gazette.nat.gov.tw/EG_FileManager/eguploadpub/eg031169/ch04/type1/gov31/num7/Eg.pdf)（curl 200）。簡易基準：1 公頃以上未達 2 公頃、2~5 公頃且聯外排水達 10 年通洪並重力排水、免建照農林漁牧與地面型太陽光電，滯洪每公頃 ≥520 m³、10 年出流每公頃 ≤0.16 m³/s；一般基準開發後 2/5/10 年洪峰 ≤ 開發前、滯洪演算安全係數 ≥1.2。適用門檻一般 1 公頃以上（都市計畫新建建築 0.2 公頃以上），地方可能更嚴
+- 水利署出流管制系統專區：<https://web.wra.gov.tw/outflow/Wrap_OutflowCtrl/wra_web/topic_catalog_07.html>（curl 200）；計畫書格式附件見[法規彙編 PDF](https://www-ws.wra.gov.tw/Download.ashx?u=LzAwMS9VcGxvYWQvNDAxL3JlbGZpbGUvMC82NjE5LzhjMTMyNDU5LTFlZTItNGIxNS1hNTgyLTliMTg0ZDFhODU0Yy5wZGY%3D&n=6YCV5rWB5YiG5pOU5Ye65rWB566h5Yi25rOV6KaP5b2Z57eoKEE06ZuZ6Z2i5YiX5Y2wKS5wZGYucGRm&icon=.pdf)（curl 200）
+- 桃園市水務局審查頁：<https://wrb.tycg.gov.tw/cp.aspx?n=10847>（curl 200；90 工作日內完成審查、審查以三次為限，以現行公告為準）
+- 案例簡報（台1線拓寬）：[水利署公開 PDF](https://web.wra.gov.tw/outflow/wrap_outflowctrl/wra_web/download/%E5%87%BA%E6%B5%81%E7%AE%A1%E5%88%B6%E5%AF%A6%E5%8B%99%E8%88%87%E6%A1%88%E4%BE%8B%28%E9%81%93%E8%B7%AF%E9%A1%9E%E5%88%A5%29.pdf)（curl 200）。GitHub 無成熟台灣出流管制申請平台；EPA SWMM（public domain）、PySWMM（MIT）僅借鑑演算概念，未複製碼
+
 預設值出處（皆為教科書/規劃參考值，可調整）：
 
 | 參數 | 預設 | 出處/說明 |
@@ -35,7 +50,9 @@ Rust axum 單一服務（綁 `127.0.0.1:8905`，前端內嵌 binary、無外部�
 | 退水比 | 1.67（tb = 2.67·tp） | SCS 三角單位歷線形狀（USDA，公共領域方法） |
 | 孔口 Cd | 0.62 | 孔口流教科書常用值 |
 | 堰 Cw | 1.7（SI） | 寬頂堰近似值 |
-| 安全係數 | 1.0 | 使用者依案件需求調整 |
+| 安全係數 | 檢核頁 1.0；保守估算 ≥1.2 | 一般基準滯洪演算安全係數 ≥1.2；保守估算強制至少 1.2 |
+| 簡易基準下限/上限 | 520 m³/ha、0.16 m³/s/ha | 檢核基準第十四點（114.9.5 修正） |
+| 保守開發後 C | 0.95 | 不透水鋪面/屋頂參考上限，申請前篩選用 |
 
 方法概念借鑑 US EPA SWMM 蓄水單元之 level-pool（storage）演算概念（EPA SWMM 為 public domain）；本工具為獨立實作，未複製任何 GPL 程式碼。
 
@@ -52,6 +69,10 @@ curl -X POST http://127.0.0.1:8905/api/check -H 'content-type: application/json'
             "weir_crest_m":1.7,"weir_length_m":2,"weir_cw":1.7},
   "pump":{"unit_capacity_m3_s":0.35,"installed_units":3,"standby_units":1,"target_drawdown_hr":24}}'
 # allowable_mode 另可為 "unit"（加 allowable_unit_m3_s_ha）或 "direct"（加 allowable_direct_m3_s）
+curl -X POST http://127.0.0.1:8905/api/threshold -H 'content-type: application/json' -d '{"area_ha":1.5,"category":"general","stage":"construction","downstream_capacity_q10":false,"gravity_drainage":true}'
+curl -X POST http://127.0.0.1:8905/api/estimate -H 'content-type: application/json' -d '{"area_ha":5,"c_pre":0.45,"c_post":0.95,"intensity_mm_hr":100,"tc_post_min":20,"safety_factor":1.2,"compensation_m3":0}'
+curl http://127.0.0.1:8905/api/case
+curl http://127.0.0.1:8905/api/resources
 ```
 
 ## 建置與執行
@@ -60,7 +81,7 @@ curl -X POST http://127.0.0.1:8905/api/check -H 'content-type: application/json'
 cargo build --release
 ./target/release/taiwan-outflow-check
 # 開啟 http://127.0.0.1:8905（PORT 環境變數可改埠）
-cargo test   # 含手算對照（合理化公式、三角滯洪量體、池體幾何、孔口/堰、routing 質量守恆、抽水機）
+cargo test   # 含手算對照（合理化公式、三角滯洪量體、池體幾何、孔口/堰、routing 質量守恆、抽水機、520 下限、台1線案例、門檻判斷、敏感度）
 ```
 
 ## systemd socket activation（閒置自動停）
@@ -87,10 +108,11 @@ curl http://127.0.0.1:8905/                                   # 首次連線喚�
 | [taiwan-water-data](https://github.com/thorughbred78ai-svg/taiwan-water-data) | 台灣即時水情 API 整合（河川/地下水/水庫/警戒） | 8901 |
 | [taiwan-idf](https://github.com/thorughbred78ai-svg/taiwan-idf) | 降雨頻率 / IDF（Horner 公式、設計雨型、合理化公式） | 8902 |
 | [taiwan-water-quality](https://github.com/thorughbred78ai-svg/taiwan-water-quality) | 水質指標 RPI / CTSI 計算 | 8903 |
-| **taiwan-outflow-check（本工具，#6）** | 開發出流檢核（允許放流、滯洪量體、level-pool 演算、抽水機） | 8905 |
+| **taiwan-outflow-check（本工具，#6）** | 出流管制計畫申請輔助（法規/門檻、流程表格、檢核表、保守估算、案例、檢核演算） | 8905 |
 
 ## 限制
 
+- **初步估算非審查核定**：門檻判斷、保守量體與案例對照僅供申請前規劃；核定量體須依核定雨型/歷線演算、分區布置、淹水補償、聯外通洪與尾水位檢核，並經技師簽證與主管機關審查
 - 規劃級初估：合理化公式適用小集水區；三角歷線為簡化入流形狀，正式案件應依檢核基準以核定設計雨型/單位歷線演算（如 24 小時雨型歷線）
 - Qa、各縣市門檻與量體標準不一且可能修正；本工具不宣稱符合出流管制審查，參數須向主管機關確認
 - 滯洪池為單一矩形池＋孔口/堰出流，未含入滲、蒸發、串聯池、管涵水理、尾水位影響與沉砂量體
@@ -109,7 +131,13 @@ curl http://127.0.0.1:8905/                                   # 首次連線喚�
 
 Creator: HHHuang. License: MIT (see LICENSE). Taiwan Water Open Series #6.
 
-A single Rust axum service (bound to `127.0.0.1:8905`, front end embedded in the binary, no external dependencies, no API key) for planning-level outflow-control checks for land development in Taiwan:
+A single Rust axum service (bound to `127.0.0.1:8905`, front end embedded in the binary, no external dependencies, no API key). v2.0.0 extends the check tool into an application assistant with six tabs: Check, Regulations, Process & Forms, Document Checklist, Conservative Estimate and Case Validation.
+
+- **Regulation lookup and threshold judgement**: keyword search over article summaries (Water Act Articles 83-7 to 83-10, the review/supervision/exemption rules, and the review criteria as amended 2025-09-05); enter area, urban-plan category and stage for a preliminary planning-report vs plan and simplified vs general criteria judgement
+- **Process and forms**: step diagram (register, industry-authority forwarding, review, approval, construction, supervision, completion inspection) and central plus Taoyuan/New Taipei/Taichung links with curl verification dates (2026-12-25)
+- **Document checklist**: 21 tickable items (application documents, engineer licences, catchment/drainage, rainfall/Horner, CN values, receiving-drainage capacity, tailwater, facility layout), progress percentage, localStorage persistence, CSV/print export
+- **Conservative detention screening**: post-development C = 0.95, safety factor at least 1.2, simplified floor 520 m3/ha and outflow cap 0.16 m3/s/ha; `V = max(triangular volume x safety factor, 520 x area) + flood compensation`, with C/rainfall +/-20% sensitivity, also integrated into the check result and CSV
+- **Case validation**: Provincial Highway 1 widening, 346K+600 to 350K+300 (5.7268 ha, required about 5,187 m3, design 6,402 m3, safety factors 1.20-1.28); the 520 floor (2,978 m3) is the same order of magnitude, with the gap explained by flood compensation and subcatchment layout
 
 - **Pre/post-development peak flow**: rational method `Q = C*I*A / 360` (Q in m3/s, I in mm/hr, A in hectares); catchment area, pre/post runoff coefficients, design intensity and times of concentration are all manual inputs. Intensity I can be estimated with the companion [taiwan-idf](https://github.com/thorughbred78ai-svg/taiwan-idf) tool (Horner formula, port 8902) and pasted in
 - **Allowable discharge Qa check**: three bases - pre-development peak (zero runoff increase), unit-area allowable times area, or direct Qa entry; shows the excess and the reduction percentage needed
@@ -124,6 +152,15 @@ A single Rust axum service (bound to `127.0.0.1:8905`, front end embedded in the
 
 Regulatory background: Chapter 7-1 of Taiwan's Water Act, Runoff Sharing and Outflow Control (Articles 83-2 to 83-13, added 2018), plus the outflow-control plan review rules and the review criteria / peak-flow calculation method. In practice the allowable discharge (outflow-control quantity Qa) is set from the receiving drainage capacity and return period (for example Q10/Q5/Q2); **standards and thresholds differ by city/county and may be amended**. Every parameter in this tool is adjustable and it **does not claim compliance with any review standard**; confirm current rules with the competent authority and have formal submissions certified by a licensed professional engineer.
 
+### v2 regulation summary and links (curl-verified 2026-12-25)
+
+- Water Act Articles 83-7 to 83-10: [Laws and Regulations Database](https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=J0110001) (curl 200)
+- Review, supervision and exemption rules: [Ministry of Economic Affairs law system](https://law.moea.gov.tw/LawContent.aspx?id=GL000738) (curl 403; scripted fetching is blocked, open in a browser)
+- Review criteria and peak-flow method, amended 2025-09-05 (points 14-15): [Executive Yuan Gazette PDF](https://gazette.nat.gov.tw/EG_FileManager/eguploadpub/eg031169/ch04/type1/gov31/num7/Eg.pdf) (curl 200). Simplified criteria (1 to under 2 ha; 2-5 ha with Q10-capable receiving drainage and gravity outflow; permit-exempt agriculture/solar): detention at least 520 m3/ha, 10-year outflow at most 0.16 m3/s/ha. General criteria: post-development 2/5/10-year peaks not above pre-development, routing safety factor at least 1.2. Thresholds are generally 1 ha and above (0.2 ha for new buildings in urban-plan areas); local rules may be stricter
+- WRA outflow-control portal: <https://web.wra.gov.tw/outflow/Wrap_OutflowCtrl/wra_web/topic_catalog_07.html> (curl 200); plan-format appendices in the [regulation compilation PDF](https://www-ws.wra.gov.tw/Download.ashx?u=LzAwMS9VcGxvYWQvNDAxL3JlbGZpbGUvMC82NjE5LzhjMTMyNDU5LTFlZTItNGIxNS1hNTgyLTliMTg0ZDFhODU0Yy5wZGY%3D&n=6YCV5rWB5YiG5pOU5Ye65rWB566h5Yi25rOV6KaP5b2Z57eoKEE06ZuZ6Z2i5YiX5Y2wKS5wZGYucGRm&icon=.pdf) (curl 200)
+- Taoyuan review page: <https://wrb.tycg.gov.tw/cp.aspx?n=10847> (curl 200; review within 90 working days, at most three rounds, per the current announcement)
+- Highway 1 case slides: [WRA public PDF](https://web.wra.gov.tw/outflow/wrap_outflowctrl/wra_web/download/%E5%87%BA%E6%B5%81%E7%AE%A1%E5%88%B6%E5%AF%A6%E5%8B%99%E8%88%87%E6%A1%88%E4%BE%8B%28%E9%81%93%E8%B7%AF%E9%A1%9E%E5%88%A5%29.pdf) (curl 200). No mature Taiwan outflow-control application platform was found on GitHub; EPA SWMM (public domain) and PySWMM (MIT) informed routing concepts only, with no code copied
+
 Default values and sources (textbook/planning reference values, all adjustable):
 
 | Parameter | Default | Source / note |
@@ -132,13 +169,15 @@ Default values and sources (textbook/planning reference values, all adjustable):
 | Recession ratio | 1.67 (tb = 2.67 tp) | SCS triangular unit-hydrograph shape (USDA, public-domain method) |
 | Orifice Cd | 0.62 | Textbook orifice-flow value |
 | Weir Cw | 1.7 (SI) | Broad-crested weir approximation |
-| Safety factor | 1.0 | Adjust per project requirements |
+| Safety factor | 1.0 on the Check tab; at least 1.2 for the conservative estimate | General-criteria routing safety factor is at least 1.2 |
+| Simplified floor / cap | 520 m3/ha, 0.16 m3/s/ha | Review criteria point 14 (amended 2025-09-05) |
+| Conservative post-development C | 0.95 | Upper impervious-surface reference value for screening |
 
 The level-pool routing concept follows US EPA SWMM storage units (EPA SWMM is public domain); this is an independent implementation and copies no GPL code.
 
 ## API
 
-See the Chinese section above for curl examples: `GET /api/health`, `GET /api/defaults`, `POST /api/check` (`allowable_mode` is `pre_peak`, `unit` with `allowable_unit_m3_s_ha`, or `direct` with `allowable_direct_m3_s`).
+See the Chinese section above for curl examples: `GET /api/health`, `GET /api/defaults`, `POST /api/check`, `POST /api/threshold`, `POST /api/estimate`, `GET /api/case`, `GET /api/resources`.
 
 ## Build and run
 
@@ -146,7 +185,7 @@ See the Chinese section above for curl examples: `GET /api/health`, `GET /api/de
 cargo build --release
 ./target/release/taiwan-outflow-check
 # Open http://127.0.0.1:8905 (PORT env var changes the port)
-cargo test   # hand-calculation checks: rational method, triangular detention, pond geometry, orifice/weir, routing mass balance, pumps
+cargo test   # hand-calculation checks incl. 520 floor, Highway 1 case, threshold judgement, sensitivity
 ```
 
 ## systemd socket activation (idle auto-exit)
@@ -165,10 +204,11 @@ The global allocator is [mimalloc](https://github.com/microsoft/mimalloc) (featu
 | [taiwan-water-data](https://github.com/thorughbred78ai-svg/taiwan-water-data) | Taiwan realtime water-data API integration (river / groundwater / reservoir / alerts) | 8901 |
 | [taiwan-idf](https://github.com/thorughbred78ai-svg/taiwan-idf) | Rainfall frequency / IDF (Horner formula, design hyetograph, rational method) | 8902 |
 | [taiwan-water-quality](https://github.com/thorughbred78ai-svg/taiwan-water-quality) | Water-quality indices RPI / CTSI calculator | 8903 |
-| **taiwan-outflow-check (this tool, #6)** | Development outflow check (allowable discharge, detention volume, level-pool routing, pumps) | 8905 |
+| **taiwan-outflow-check (this tool, #6)** | Outflow-control plan application assistant (regulations/thresholds, process and forms, checklist, conservative estimate, case, check routing) | 8905 |
 
 ## Limitations
 
+- **Preliminary estimate, not a review determination**: threshold judgement, conservative volume and case comparison are for pre-application planning; the approved volume requires adopted-storm routing, subcatchment layout, flood compensation, receiving-drainage and tailwater checks, engineer certification and authority review
 - Planning-level estimate: the rational method suits small catchments and the triangular hydrograph is a simplified inflow shape; formal cases should route the adopted design storm / unit hydrograph (for example a 24-hour hyetograph) under the review criteria
 - Qa, city/county thresholds and detention standards differ and may be amended; this tool does not claim compliance with outflow-control review - confirm parameters with the competent authority
 - Single rectangular pond with orifice/weir outlet only; no infiltration, evaporation, ponds in series, conduit hydraulics, tailwater effects or sediment volume

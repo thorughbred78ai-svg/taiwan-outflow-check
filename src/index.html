@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>台灣開發出流檢核工具</title>
+<title>台灣出流管制計畫申請輔助平台</title>
 <link rel="icon" href="data:,">
 <style>
 :root{--bg:#0b1622;--card:#122334;--card2:#0f1e2e;--ink:#e8f1f8;--mut:#9db4c6;--acc:#38bdf8;--acc2:#2dd4bf;--warn:#fbbf24;--bad:#f87171;--line:#1e3a52}
@@ -46,6 +46,35 @@ footer{max-width:1180px;margin:0 auto;padding:0 20px 34px;color:var(--mut);font-
 .err{color:#fca5a5;font-size:13px;min-height:18px}
 svg{width:100%;height:auto;display:block}
 @media(max-width:640px){h1{font-size:21px}header{flex-direction:column}}
+.tabs{max-width:1180px;margin:6px auto 0;padding:0 20px;display:flex;gap:8px;flex-wrap:wrap}
+.tabs button{background:var(--card);color:var(--mut);border:1px solid var(--line);border-radius:999px;padding:8px 16px;cursor:pointer;font-weight:700;font-size:14px}
+.tabs button.on{background:var(--acc);color:#06283d;border-color:var(--acc)}
+.tabPanel{display:grid;gap:16px}
+.tabPanel[hidden]{display:none}
+a{color:var(--acc)}
+.regGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:12px;margin-top:12px}
+.regCard{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:14px}
+.regCard h3{margin:0 0 6px;color:var(--ink)}
+.regCard p{font-size:13.5px;line-height:1.7;color:var(--mut)}
+.chk{flex-direction:row;align-items:flex-start;gap:8px;display:flex}
+.chk input{width:auto;margin-top:2px}
+.flow{list-style:none;padding:0;display:grid;gap:0}
+.flow li{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;display:grid;gap:4px;position:relative}
+.flow li+li{margin-top:22px}
+.flow li+li::before{content:"";position:absolute;left:34px;top:-22px;height:22px;border-left:3px solid var(--acc)}
+.flow li+li::after{content:"";position:absolute;left:29px;top:-8px;border:6px solid transparent;border-top-color:var(--acc)}
+.flow span{color:var(--mut);font-size:13.5px;line-height:1.65}
+.docList{display:grid;grid-template-columns:repeat(auto-fit,minmax(320px,1fr));gap:8px}
+.docList .chk{background:var(--card2);border:1px solid var(--line);border-radius:10px;padding:10px 12px;color:var(--ink);font-size:13.5px;line-height:1.55}
+.progressWrap{background:var(--card2);border:1px solid var(--line);border-radius:999px;height:14px;overflow:hidden;margin-top:12px}
+.progressBar{background:var(--acc2);height:100%;transition:width .25s}
+.barRow{display:grid;grid-template-columns:190px 1fr 110px;gap:12px;align-items:center;margin-top:10px;font-size:13.5px}
+.barTrack{background:var(--card2);border:1px solid var(--line);border-radius:999px;height:18px;overflow:hidden}
+.barFill{height:100%}
+@media(max-width:640px){.barRow{grid-template-columns:110px 1fr 84px}}
+@media print{.tabs{display:none!important}.tabPanel[hidden]{display:none!important}
+ .regCard,.flow li,.docList .chk{background:#fff;border-color:#999}.regCard p,.flow span{color:#333}}
+
 @media print{
  body{background:#fff;color:#111}
  header,main,footer{max-width:none}
@@ -68,7 +97,9 @@ svg{width:100%;height:auto;display:block}
   </div>
   <button id="langBtn" type="button">EN</button>
 </header>
+<nav class="tabs noprint" id="tabNav"></nav>
 <main>
+<div id="tab-check" class="tabPanel">
   <section class="card">
     <h2 data-i18n="inTitle"></h2>
     <div class="hint" data-i18n="inHint"></div>
@@ -105,6 +136,7 @@ svg{width:100%;height:auto;display:block}
       <div><b id="kVreq">-</b><span data-i18n="kVreq"></span></div>
       <div><b id="kVunit">-</b><span data-i18n="kVunit"></span></div>
     </div>
+    <div class="hint" id="consNote"></div>
     <div id="hydroChart"></div>
     <div class="legend" id="hydroLegend"></div>
   </section>
@@ -167,14 +199,20 @@ svg{width:100%;height:auto;display:block}
     <h3 data-i18n="apiTitle"></h3>
     <pre id="apiDoc"></pre>
   </section>
+</div>
+<div id="tab-reg" class="tabPanel" hidden></div>
+<div id="tab-flow" class="tabPanel" hidden></div>
+<div id="tab-docs" class="tabPanel" hidden></div>
+<div id="tab-est" class="tabPanel" hidden></div>
+<div id="tab-case" class="tabPanel" hidden></div>
 </main>
 <footer><span data-i18n="footer"></span></footer>
 
 <script>
 const I18N={
 zh:{
- title:"台灣開發出流檢核工具",
- subtitle:"開發前/後合理化公式尖峰流量、允許放流量檢核、三角入流歷線滯洪量體估算、level-pool 滯洪池演算（水位-面積-孔口/堰放流）、抽水機台數檢核與多情境比較。設計雨量強度可手動輸入，或由同系列 taiwan-idf（8902）取得後填入。",
+ title:"台灣出流管制計畫申請輔助平台",
+ subtitle:"法規查詢與門檻判斷、申請流程與表格、資料檢核表、保守滯洪估算、案例驗證，以及開發前/後合理化公式尖峰流量、允許放流量檢核、三角入流歷線滯洪量體估算、level-pool 滯洪池演算（水位-面積-孔口/堰放流）、抽水機台數檢核與多情境比較。設計雨量強度可手動輸入，或由同系列 taiwan-idf（8902）取得後填入。",
  inTitle:"1. 集水區與允許放流量",
  inHint:"Q = C·I·A / 360（Q：m³/s，I：mm/hr，A：公頃）。I 為設計重現期、集流時間 Tc 對應之強度；正式案件應依主管機關核定之降雨參數與重現期選取（可用 taiwan-idf 以 Horner 公式估算後填入）。",
  area:"集水面積 A（公頃）",cPre:"開發前逕流係數 C（0–1）",cPost:"開發後逕流係數 C（0–1）",
@@ -224,8 +262,8 @@ zh:{
  ]
 },
 en:{
- title:"Taiwan Development Outflow-Control Check",
- subtitle:"Pre/post-development rational-method peak flow, allowable-discharge check, triangular-hydrograph detention volume, level-pool pond routing (stage-area-orifice/weir), pump-unit check and multi-scenario comparison. Enter the design rainfall intensity manually, or take it from the companion taiwan-idf tool (port 8902).",
+ title:"Taiwan Outflow-Control Plan Application Assistant",
+ subtitle:"Regulation lookup and threshold judgement, application process and forms, document checklist, conservative detention estimate, case validation, plus pre/post-development rational-method peak flow, allowable-discharge check, triangular-hydrograph detention volume, level-pool pond routing (stage-area-orifice/weir), pump-unit check and multi-scenario comparison. Enter the design rainfall intensity manually, or take it from the companion taiwan-idf tool (port 8902).",
  inTitle:"1. Catchment and allowable discharge",
  inHint:"Q = C*I*A / 360 (Q in m3/s, I in mm/hr, A in hectares). I is the intensity for the design return period at the time of concentration Tc; for real cases use parameters and return periods adopted by the competent authority (taiwan-idf can estimate I from the Horner formula).",
  area:"Catchment area A (ha)",cPre:"Pre-development runoff coeff. C (0-1)",cPost:"Post-development runoff coeff. C (0-1)",
@@ -337,6 +375,11 @@ function render(){
  ph+=`<tr><td>${t().pumpEmpty}</td><td>${pu.emptying_time_hr==null?"-":fmt(pu.emptying_time_hr,2)}</td><td></td></tr>`;
  ph+=`<tr><td>${t().pumpDrawOk}</td><td>${pu.emptying_time_hr==null?"-":fmt(pu.emptying_time_hr,2)} / ${fmt(lastReq.pump.target_drawdown_hr,1)}</td><td>${pf(pu.drawdown_ok)}</td></tr>`;
  $("pumpTable").innerHTML=ph;
+ const cn=$("consNote");
+ if(cn&&last.conservative){const cv=last.conservative;
+  cn.textContent=lang==="zh"
+   ?`保守篩選（簡易基準）：520 下限 ${fmt(cv.floor_volume_m3,0)} m³、出流上限 0.16×面積 = ${fmt(cv.cap_discharge_m3_s,3)} m³/s、安全係數至少 1.2，保守量體 ${fmt(cv.conservative_volume_m3,0)} m³（主控：${cv.governing==="floor_520"?"520 下限":"三角歷線"}）。詳見「保守滯洪估算」分頁。`
+   :`Conservative screening (simplified criteria): 520 floor ${fmt(cv.floor_volume_m3,0)} m3, outflow cap 0.16 x area = ${fmt(cv.cap_discharge_m3_s,3)} m3/s, safety factor at least 1.2, conservative volume ${fmt(cv.conservative_volume_m3,0)} m3 (governing: ${cv.governing==="floor_520"?"520 floor":"triangular hydrograph"}). See the Conservative Estimate tab.`;}
  renderChart();renderScen();renderSteps();
 }
 function renderChart(){
@@ -405,9 +448,16 @@ function applyLang(){
   '  "pond":{"bottom_length_m":20,"bottom_width_m":15,"side_slope_z":1.5,"design_depth_m":2},',
   '  "outlet":{"orifice_diameter_m":0.45,"orifice_cd":0.62,"orifice_invert_m":0,',
   '            "weir_crest_m":1.7,"weir_length_m":2,"weir_cw":1.7},',
-  '  "pump":{"unit_capacity_m3_s":0.35,"installed_units":3,"standby_units":1,"target_drawdown_hr":24}}'
+  '  "pump":{"unit_capacity_m3_s":0.35,"installed_units":3,"standby_units":1,"target_drawdown_hr":24}}',
+  'POST /api/threshold  {"area_ha":1.5,"category":"general","stage":"construction",',
+  '  "downstream_capacity_q10":false,"gravity_drainage":true}',
+  'POST /api/estimate  {"area_ha":5,"c_pre":0.45,"c_post":0.95,"intensity_mm_hr":100,',
+  '  "tc_post_min":20,"safety_factor":1.2,"compensation_m3":0}',
+  "GET  /api/case",
+  "GET  /api/resources"
  ].join("\n");
  render();
+ if(typeof renderV2==="function")renderV2();
 }
 function download(name,text){
  const a=document.createElement("a");
@@ -439,7 +489,11 @@ $("csvReport").addEventListener("click",()=>{
   ["check","peak_outflow_within_allowable",c.peak_outflow_within_allowable,"-"],
   ["check","max_depth_within_design",c.max_depth_within_design,"-"],
   ["check","pond_volume_sufficient",c.pond_volume_sufficient,"-"],
-  ["check","overall_ok",c.overall_ok,"-"]];
+  ["check","overall_ok",c.overall_ok,"-"],
+  ["conservative","floor_volume_m3",last.conservative.floor_volume_m3.toFixed(2),"m3"],
+  ["conservative","cap_discharge_m3_s",last.conservative.cap_discharge_m3_s.toFixed(4),"m3/s"],
+  ["conservative","conservative_volume_m3",last.conservative.conservative_volume_m3.toFixed(2),"m3"],
+  ["conservative","governing",last.conservative.governing,"-"]];
  scenarios.forEach((s,i)=>rows.push(["scenario_"+(i+1),"q_post/q_allow/v_req/peak_out/max_depth/overall",
   [s.res.peak_flow.q_post_m3_s.toFixed(4),s.res.peak_flow.q_allow_m3_s.toFixed(4),
    s.res.detention.required_volume_m3.toFixed(1),s.res.routing.peak_outflow_m3_s.toFixed(4),
@@ -461,7 +515,355 @@ $("langBtn").addEventListener("click",()=>{
  localStorage.setItem("taiwan-outflow-check-lang",lang);
  applyLang();
 });
-applyLang();recalc();
+// ---------- v2 application-assistant tabs ----------
+const LINKS={
+ waterAct:"https://law.moj.gov.tw/LawClass/LawAll.aspx?pcode=J0110001",
+ reviewRules:"https://law.moea.gov.tw/LawContent.aspx?id=GL000738",
+ criteria:"https://gazette.nat.gov.tw/EG_FileManager/eguploadpub/eg031169/ch04/type1/gov31/num7/Eg.pdf",
+ wraPortal:"https://web.wra.gov.tw/outflow/Wrap_OutflowCtrl/wra_web/topic_catalog_07.html",
+ formsBook:"https://www-ws.wra.gov.tw/Download.ashx?u=LzAwMS9VcGxvYWQvNDAxL3JlbGZpbGUvMC82NjE5LzhjMTMyNDU5LTFlZTItNGIxNS1hNTgyLTliMTg0ZDFhODU0Yy5wZGY%3D&n=6YCV5rWB5YiG5pOU5Ye65rWB566h5Yi25rOV6KaP5b2Z57eoKEE06ZuZ6Z2i5YiX5Y2wKS5wZGYucGRm&icon=.pdf",
+ casePdf:"https://web.wra.gov.tw/outflow/wrap_outflowctrl/wra_web/download/%E5%87%BA%E6%B5%81%E7%AE%A1%E5%88%B6%E5%AF%A6%E5%8B%99%E8%88%87%E6%A1%88%E4%BE%8B%28%E9%81%93%E8%B7%AF%E9%A1%9E%E5%88%A5%29.pdf",
+ taoyuan:"https://wrb.tycg.gov.tw/cp.aspx?n=10847",
+ newTaipei:"https://www.wrs.ntpc.gov.tw/uploaddowndoc?dis=govdata&file=govdata/202210131406350.pdf&filedisplay=%E6%9C%AC%E5%B8%82%E5%9C%9F%E5%9C%B0%E9%96%8B%E7%99%BC%E5%88%A9%E7%94%A8%E9%9D%A2%E7%A9%8D0.1%E5%85%AC%E9%A0%83%E4%BB%A5%E4%B8%8A%E8%87%B3%E6%9C%AA%E9%81%941%E5%85%AC%E9%A0%83%E8%87%B4%E5%A2%9E%E5%8A%A0%E9%80%95%E6%B5%81%E9%87%8F%E4%B9%8B%E5%87%BA%E6%B5%81%E7%AE%A1%E6%AA%A2%E6%A0%B8%E4%BA%8B%E9%A0%85%E6%A2%9D%E6%96%87%281110930%29.pdf&flag=doc",
+ taichung:"https://www.taichung.gov.tw/3420583/post",
+ swmm:"https://github.com/USEPA/Stormwater-Management-Model",
+ pyswmm:"https://github.com/pyswmm/pyswmm"
+};
+const V2={
+zh:{
+ tabs:[["check","檢核計算"],["reg","法規與門檻"],["flow","申請流程與表格"],["docs","資料檢核表"],["est","保守滯洪估算"],["case","案例驗證"]],
+ regTitle:"法規查詢與適用門檻判斷",
+ regHint:"以下為摘要整理（非條文全文），關鍵字可搜尋標題與內文；正式適用仍須查現行條文、21 種開發樣態、免辦認定與地方規定，並向主管機關確認。連結驗證日期：2026-12-25（curl 狀態標示於各卡；403 者為網站阻擋程式抓取，請以瀏覽器開啟）。",
+ searchPh:"搜尋關鍵字，如：520、門檻、免辦、規劃書",
+ openLink:"開啟連結",curlOk:"curl 200（2026-12-25 驗證）",curl403:"curl 403，瀏覽器開啟（2026-12-25 驗證）",
+ thrTitle:"適用門檻初步判斷",
+ thrHint:"輸入面積、樣態與階段，初步判斷可能需提規劃書/計畫書及適用簡易或一般基準。結果僅供申請前規劃，不取代主管機關認定。",
+ thrArea:"土地開發利用面積（公頃）",thrCat:"開發樣態",thrStage:"辦理階段",
+ cats:[["general","一般土地開發"],["urban_new_building","都市計畫區新建建築物"],["agri_solar_no_permit","免建照農林漁牧/地面型太陽光電"],["linear","道路/鐵路等線狀開發"]],
+ stages:[["planning","規劃/開發許可階段"],["construction","施工前（計畫書階段）"],["unknown","尚未確定"]],
+ thrQ10:"聯外排水路通洪能力達 10 年重現期",thrGrav:"基地排水為重力排水",
+ thrRun:"判斷",thrResult:"初步判斷結果",
+ docNames:{plan:"出流管制計畫書",planning_report:"出流管制規劃書",confirm_local:"中央門檻可能未達，請確認地方規定/免辦認定"},
+ critNames:{simplified:"簡易基準（520 m³/ha、0.16 m³/s/ha）",general:"一般基準（開發後 2/5/10 年 ≤ 開發前，演算安全係數 ≥1.2）",none_central:"中央簡易/一般基準可能不適用",simplified_if_applies:"若經認定適用，採簡易基準"},
+ appliesYes:"可能適用出流管制",appliesNo:"可能未達中央門檻",
+ floorCap:(f,c)=>`簡易基準下限量體約 ${f} m³、出流上限約 ${c} m³/s。`,
+ thrNote:"提醒：部分縣市對 0.1–1 公頃案件另有檢核規定（如新北市）；桃園審查頁載明送達委託公會次日起 90 工作日內完成審查、審查以三次為限（以現行公告為準）。",
+ flowTitle:"申請流程（概略）",
+ flowHint:"各縣市/中央機關受理與審查分工不同；下圖為一般順序，實際以目的事業主管機關與水利主管機關公告為準。",
+ flow:[["登錄取號","於出流管制系統登錄案件、取得案件編號，備齊申請表與書圖。"],["目的事業受理轉送","義務人向目的事業主管機關提出，由其受理並轉送水利主管機關審查。"],["程序與實質審查","文件齊全性、格式、技師簽證、檢核基準與水理演算審查；補正/修正依限辦理。"],["核定","審查通過核定計畫書（規劃階段先核定規劃書，施工前再提計畫書）。"],["開工","依核定內容施工；變更達一定程度須辦理變更審查。"],["施工監督","監造紀錄、施工監督查核，確保設施與核定圖說一致。"],["完工檢查","竣工檢核、完工申報與檢查，取得完工證明後維護管理、定期檢查。"]],
+ formsTitle:"表格與下載彙整",
+ formsHint:"中央格式以水利署出流管制系統專區與法規彙編（含附件一至十九書圖表格式）為準；縣市另有增列內容者（如桃園增列污水下水道規劃、淹水潛勢、出流管制模組檢核）須一併辦理。驗證日期：2026-12-25。",
+ formCols:["項目","說明","連結","驗證"],
+ forms:[
+  ["水利署出流管制系統專區","法規、格式、申請填報與縣市連結入口",LINKS.wraPortal,"200"],
+  ["法規彙編 PDF（含書圖表格式附件）","規劃書/計畫書格式與內容、申請表、自主檢核表、監造/竣工/完工等附件一至十九",LINKS.formsBook,"200"],
+  ["檢核基準修正公告（114.9.5）","第十四、十五點修正：簡易基準適用樣態與 520/0.16",LINKS.criteria,"200"],
+  ["桃園市水務局審查頁","增列內容、90 工作日/三次為限、簡訊進度通知",LINKS.taoyuan,"200"],
+  ["新北市 0.1–1 公頃檢核方式 PDF","地方小規模案件檢核（520/0.16、技師類別）",LINKS.newTaipei,"200"],
+  ["臺中市新制新聞（1 公頃/都計 0.2 公頃）","門檻下修與分級管理說明（新聞頁，非表格）",LINKS.taichung,"200"],
+  ["台1線案例簡報 PDF","道路類別出流管制實務與案例",LINKS.casePdf,"200"]
+ ],
+ docsTitle:"所需資料檢核表",
+ docsHint:"勾選已備齊項目，進度自動計算並存於本機瀏覽器；可匯出 CSV 或列印。項目為一般計畫書常見需求，實際依格式附件與審查機關要求增減。",
+ docsProgress:(done,total,pct)=>`已備 ${done}/${total}（${pct}%）`,
+ docsCsv:"匯出檢核表 CSV",docsPrint:"列印檢核表",docsReset:"清除勾選",
+ docGroups:[
+  ["申請與簽證",["出流管制計畫書（規劃書）申請表正本","自主檢核表正本","技師證書、公會會員證、執業執照影本","申請開發利用文件/興辦事業計畫","環評審查結論公文書（如適用）","與規劃書核定本差異對照表（如適用）"]],
+  ["基地與排水調查",["基地範圍圖與土地使用/權屬資料","集水區與排水系統圖（河川、區排、雨水下水道、聯外排水路）","基地現況排水與穿越水路調查","淹水事件調查/淹水潛勢分析","地質與地下水位資料（如要求）"]],
+  ["水文水理計算",["暴雨量與 Horner/IDF 參數來源","集流時間 Tc 與逕流係數 C 或 CN 值依據","開發前後 2/5/10 年洪峰流量計算","聯外排水路通洪能力檢核","外水位/尾水位與出流口條件","滯洪演算（安全係數、歷線/模式輸入輸出檔）"]],
+  ["設施設計與維護",["出流管制設施布置圖（滯洪池、孔口/堰、抽水站）","設施工程設計圖與剖面（設計水位）","施工監督/監造計畫","完工檢查與使用期間定期檢查/維護管理計畫"]]
+ ],
+ estTitle:"保守滯洪量體初步估算",
+ estHint:"保守預設：開發後 C=0.95、安全係數至少 1.2、簡易基準下限 520 m³/ha 與出流上限 0.16 m³/s/ha；量體 = max（三角歷線量體×安全係數，520 下限）+ 淹水補償量（若已知）。僅供申請前量級估算，非審查核定值。",
+ estArea:"面積（公頃）",estCpre:"開發前 C",estCpost:"開發後 C（保守 0.95）",
+ estI:"設計雨量強度 I（mm/hr，可留空改填 24h 雨量）",estP24:"24 小時雨量（mm，選填）",
+ estTc:"開發後 Tc（分）",estSafety:"安全係數（≥1.2）",estComp:"淹水補償/分區附加量體（m³，選填）",
+ estSync:"帶入檢核計算頁參數",estRun:"估算",
+ estKpi:["保守量體（m³）","單位量體（m³/ha）","520 下限（m³）","三角歷線×安全係數（m³）","出流上限（m³/s）","主控因素"],
+ govFloor:"520 下限",govTri:"三角歷線",
+ sensTitle:"敏感度（C 後與雨量/強度 ±20%，下限與補償量固定）",
+ sensCols:["情境","C 後","I（mm/hr）","三角量體（m³）","總量體（m³）","相對基準"],
+ sensNames:{c_minus_20:"C −20%",c_plus_20:"C +20%",rain_minus_20:"雨量 −20%",rain_plus_20:"雨量 +20%",both_minus_20:"兩者 −20%",both_plus_20:"兩者 +20%"},
+ estNote:"若僅填 24h 雨量，強度以 0.18×24h 雨量粗估（僅供篩選）；正式設計請以 Horner/IDF（同系列 taiwan-idf）與核定雨型演算。分區滯洪、淹水補償、聯外通洪與尾水位常使核定量體高於單一基地篩選值。",
+ caseTitle:"案例驗證：省道台1線拓寬",
+ caseHint:"水利署公開簡報案例（道路類別）。以本平台 520 下限與保守估算對照，檢視量級與差異來源。",
+ caseCols:["項目","數值","說明"],
+ caseRows:(c)=>[
+  ["基地面積",fmt(c.area_ha,4)+" ha","高雄湖內至路竹段拓寬"],
+  ["520 下限量體",fmt(c.floor_520_m3,0)+" m³","520 × 5.7268"],
+  ["0.16 出流上限",fmt(c.cap_0p16_m3_s,3)+" m³/s","0.16 × 5.7268"],
+  ["須留設滯洪量體",fmt(c.required_m3,0)+" m³","案例檢核合計"],
+  ["設計滯洪量體",fmt(c.design_m3,0)+" m³","分區滯洪側溝等設施合計"],
+  ["安全係數","1.20–1.28","各分區設計/須留設比"],
+  ["下限占須留設",fmt(c.floor_pct_of_required,1)+"%","其餘差異見下"],
+  ["設計/須留設",fmt(c.design_over_required,2)+"×","與安全係數範圍一致"]
+ ],
+ caseExplain:"對照結論：520 下限（2,978 m³）與須留設量（5,187 m³）同量級但偏低，差額約 2,209 m³ 主要來自案例之淹水補償量與分集水區逐區留設（各區分別滿足下限與補償，合計高於全基地一次計算）。在本平台保守估算將差額填入「淹水補償/分區附加量體」即可重現須留設量；設計量 6,402 m³ 約為須留設量 1.23 倍，落在案例安全係數 1.20–1.28 內。故篩選估算應保留補償/分區裕度，不宜只取 520 下限送審。",
+ caseLoad:"以案例參數帶入保守估算（含差額補償量）",
+ regCards:[
+  {t:"水利法第 83-7 至 83-10 條（出流管制）",b:"土地開發利用致增加逕流量者，義務人應提出出流管制計畫書，經主管機關核定後始得施工；規劃階段應提規劃書。審查、監督、完工檢查與罰則等見同章（83-2 至 83-13）。",u:LINKS.waterAct,s:200},
+  {t:"審核監督及免辦認定辦法",b:"規範應提計畫書/規劃書之開發樣態（21 種）、面積門檻（一般 1 公頃以上；都市計畫區新建建築物 0.2 公頃以上）、受理轉送、審查核定、施工監督、完工檢查與免辦認定。經濟部法規系統連結 curl 回 403（阻擋程式抓取），請以瀏覽器開啟。",u:LINKS.reviewRules,s:403},
+  {t:"檢核基準及洪峰流量計算方法（114.9.5 修正）",b:"第十四點簡易基準：1 公頃以上未達 2 公頃、2–5 公頃且聯外排水達 10 年通洪並重力排水、免建照農林漁牧與地面型太陽光電，滯洪每公頃 ≥520 m³、10 年出流每公頃 ≤0.16 m³/s；未達 1 公頃者免檢核聯外排水。未達 2 公頃之雨水貯滯設施容量得折抵。第十五點：1 公頃以上不得改變原有排水功能、不得有路堤效應。",u:LINKS.criteria,s:200},
+  {t:"一般基準（非簡易樣態）",b:"開發後 2、5、10 年重現期洪峰流量分別不得大於開發前；滯洪量體以水理演算求得，安全係數 ≥1.2，並檢核聯外排水、路堤效應與淹水風險移轉。",u:LINKS.criteria,s:200},
+  {t:"適用門檻摘要",b:"一般土地開發 1 公頃以上提計畫書（規劃階段提規劃書）；都市計畫區新建建築物 0.2 公頃以上納管（未達 1 公頃採簡易格式/基準，部分縣市有替代貯留方案，依地方公告）。地方可能更嚴，如新北市 0.1–1 公頃另有檢核方式。",u:LINKS.taichung,s:200},
+  {t:"桃園市審查實務",b:"桃園增列：污水下水道規劃與道路管線空間、淹水潛勢分析、出流管制模組檢核；送達委託公會次日起 90 工作日內完成審查，審查以三次為限，修正本依公會期限提送。",u:LINKS.taoyuan,s:200},
+  {t:"開源演算概念借鑑",b:"GitHub 上無成熟之台灣出流管制申請平台；EPA SWMM（public domain）與 PySWMM（MIT）僅借鑑蓄水演算概念，本平台為獨立實作、未複製程式碼。",u:LINKS.swmm,s:200}
+ ]
+},
+en:{
+ tabs:[["check","Check"],["reg","Regulations"],["flow","Process & Forms"],["docs","Document Checklist"],["est","Conservative Estimate"],["case","Case Validation"]],
+ regTitle:"Regulation lookup and applicability",
+ regHint:"Summaries only (not full legal text). Search titles and bodies by keyword. Confirm the current articles, the 21 development types, exemptions and local rules with the competent authority. Links verified 2026-12-25 by curl (status shown on each card; 403 means the site blocks scripted fetching - open it in a browser).",
+ searchPh:"Search keywords, e.g. 520, threshold, exemption, planning",
+ openLink:"Open link",curlOk:"curl 200 (verified 2026-12-25)",curl403:"curl 403, open in browser (verified 2026-12-25)",
+ thrTitle:"Preliminary threshold judgement",
+ thrHint:"Enter area, category and stage for a preliminary view of whether a planning report / plan is likely required and whether simplified or general criteria apply. For pre-application planning only; it does not replace the authority's determination.",
+ thrArea:"Development area (ha)",thrCat:"Category",thrStage:"Stage",
+ cats:[["general","General land development"],["urban_new_building","New building in an urban-plan area"],["agri_solar_no_permit","Permit-exempt agriculture / ground-mounted solar"],["linear","Road / railway linear development"]],
+ stages:[["planning","Planning / development-permit stage"],["construction","Before construction (plan stage)"],["unknown","Not decided yet"]],
+ thrQ10:"Receiving drainage capacity reaches the 10-year peak",thrGrav:"Gravity drainage from the site",
+ thrRun:"Judge",thrResult:"Preliminary result",
+ docNames:{plan:"Outflow-control plan",planning_report:"Outflow-control planning report",confirm_local:"Central threshold may not be met; confirm local rules / exemption"},
+ critNames:{simplified:"Simplified criteria (520 m3/ha, 0.16 m3/s/ha)",general:"General criteria (post-development 2/5/10-year peaks <= pre-development; routing safety factor >= 1.2)",none_central:"Central simplified/general criteria may not apply",simplified_if_applies:"Simplified criteria if determined applicable"},
+ appliesYes:"Outflow control likely applies",appliesNo:"Central threshold may not be met",
+ floorCap:(f,c)=>`Simplified floor volume about ${f} m3; outflow cap about ${c} m3/s.`,
+ thrNote:"Note: some cities also review 0.1-1 ha cases (for example New Taipei). The Taoyuan review page states review within 90 working days from delivery to the commissioned association, at most three rounds (follow the current announcement).",
+ flowTitle:"Application process (overview)",
+ flowHint:"Acceptance and review duties differ between central and local authorities; this is the general sequence. Follow the announcements of the competent industry and water authorities.",
+ flow:[["Register and get a case number","Register the case in the outflow-control system and prepare the application form and drawings."],["Industry authority accepts and forwards","The obligor files with the competent industry authority, which accepts and forwards it to the water authority for review."],["Procedural and substantive review","Completeness, format, engineer certification, review criteria and hydraulic routing; corrections within the set deadlines."],["Approval","The plan is approved after review (at the planning stage the planning report is approved first, then the plan before construction)."],["Construction start","Build as approved; changes beyond a threshold require change review."],["Construction supervision","Supervision records and inspections ensure facilities match the approved drawings."],["Completion inspection","Completion checks, completion filing and inspection; after the completion certificate, maintain and inspect periodically."]],
+ formsTitle:"Forms and downloads",
+ formsHint:"Central formats follow the Water Resources Agency outflow-control portal and the regulation compilation (appendices 1-19). Cities may add items (for example Taoyuan adds sewer planning, flood-potential analysis and module checks). Verified 2026-12-25.",
+ formCols:["Item","Description","Link","Verified"],
+ forms:[
+  ["WRA outflow-control portal","Regulations, formats, filing and city/county links",LINKS.wraPortal,"200"],
+  ["Regulation compilation PDF (with form appendices)","Planning report / plan formats and contents, application form, self-checklists, supervision/completion appendices 1-19",LINKS.formsBook,"200"],
+  ["Review-criteria amendment (2025-09-05)","Points 14-15: simplified-criteria categories and 520 / 0.16",LINKS.criteria,"200"],
+  ["Taoyuan Water Resources Bureau review page","Added items, 90 working days / at most three rounds, SMS progress notices",LINKS.taoyuan,"200"],
+  ["New Taipei 0.1-1 ha review method PDF","Local small-case review (520 / 0.16, engineer categories)",LINKS.newTaipei,"200"],
+  ["Taichung new-system news (1 ha / urban 0.2 ha)","Lowered thresholds and tiered management (news page, not a form)",LINKS.taichung,"200"],
+  ["Highway 1 case slides PDF","Road-category outflow-control practice and case",LINKS.casePdf,"200"]
+ ],
+ docsTitle:"Required-document checklist",
+ docsHint:"Tick items already prepared; progress is computed and stored in this browser. Export CSV or print. Items are common plan contents; adjust to the format appendices and the reviewing authority.",
+ docsProgress:(done,total,pct)=>`Ready ${done}/${total} (${pct}%)`,
+ docsCsv:"Export checklist CSV",docsPrint:"Print checklist",docsReset:"Clear ticks",
+ docGroups:[
+  ["Application and certification",["Outflow-control plan (planning report) application form, original","Self-checklist, original","Engineer certificate, association membership and practice licence copies","Development application documents / business plan","Environmental review conclusion document (if applicable)","Difference table vs approved planning report (if applicable)"]],
+  ["Site and drainage survey",["Site boundary map and land-use / ownership data","Catchment and drainage-system map (rivers, regional drainage, storm sewers, receiving drainage)","Existing site drainage and through-watercourse survey","Flood-event survey / flood-potential analysis","Geology and groundwater-level data (if required)"]],
+  ["Hydrology and hydraulics",["Design rainfall and Horner/IDF parameter sources","Time of concentration and runoff coefficient C or CN basis","Pre/post-development 2/5/10-year peak-flow calculations","Receiving-drainage capacity check","External water level / tailwater and outlet conditions","Detention routing (safety factor, hydrograph/model input and output files)"]],
+  ["Facility design and maintenance",["Outflow-control facility layout (pond, orifice/weir, pump station)","Facility design drawings and sections (design water levels)","Construction supervision plan","Completion inspection and in-service periodic inspection / maintenance plan"]]
+ ],
+ estTitle:"Conservative detention-volume screening estimate",
+ estHint:"Conservative defaults: post-development C = 0.95, safety factor at least 1.2, simplified floor 520 m3/ha and outflow cap 0.16 m3/s/ha. Volume = max(triangular-hydrograph volume x safety factor, 520 floor) + flood-compensation volume if known. Pre-application magnitude only, not a review determination.",
+ estArea:"Area (ha)",estCpre:"Pre-development C",estCpost:"Post-development C (conservative 0.95)",
+ estI:"Design intensity I (mm/hr; leave blank to use 24-hour rainfall)",estP24:"24-hour rainfall (mm, optional)",
+ estTc:"Post-development Tc (min)",estSafety:"Safety factor (>= 1.2)",estComp:"Flood-compensation / subcatchment added volume (m3, optional)",
+ estSync:"Copy parameters from the Check tab",estRun:"Estimate",
+ estKpi:["Conservative volume (m3)","Unit volume (m3/ha)","520 floor (m3)","Triangular x safety (m3)","Outflow cap (m3/s)","Governing"],
+ govFloor:"520 floor",govTri:"Triangular hydrograph",
+ sensTitle:"Sensitivity (post C and rainfall/intensity +/-20%; floor and compensation fixed)",
+ sensCols:["Case","Post C","I (mm/hr)","Triangular volume (m3)","Total volume (m3)","Vs base"],
+ sensNames:{c_minus_20:"C -20%",c_plus_20:"C +20%",rain_minus_20:"Rainfall -20%",rain_plus_20:"Rainfall +20%",both_minus_20:"Both -20%",both_plus_20:"Both +20%"},
+ estNote:"If only 24-hour rainfall is entered, intensity is crudely taken as 0.18 x 24-hour depth (screening only); formal design should use Horner/IDF intensity (companion taiwan-idf) and the adopted design storm. Subcatchment layout, flood compensation, receiving-drainage capacity and tailwater often push the approved volume above a single-site screening value.",
+ caseTitle:"Case validation: Provincial Highway 1 widening",
+ caseHint:"Published Water Resources Agency slides (road category). Compared against this platform's 520 floor and conservative estimate to check magnitude and explain the gap.",
+ caseCols:["Item","Value","Note"],
+ caseRows:(c)=>[
+  ["Site area",fmt(c.area_ha,4)+" ha","Widening from Hunei to Luzhu, Kaohsiung"],
+  ["520 floor volume",fmt(c.floor_520_m3,0)+" m3","520 x 5.7268"],
+  ["0.16 outflow cap",fmt(c.cap_0p16_m3_s,3)+" m3/s","0.16 x 5.7268"],
+  ["Required detention",fmt(c.required_m3,0)+" m3","Case check total"],
+  ["Design detention",fmt(c.design_m3,0)+" m3","Total of subcatchment detention ditches etc."],
+  ["Safety factors","1.20-1.28","Design / required by subcatchment"],
+  ["Floor as share of required",fmt(c.floor_pct_of_required,1)+"%","Remainder explained below"],
+  ["Design / required",fmt(c.design_over_required,2)+"x","Consistent with the safety-factor range"]
+ ],
+ caseExplain:"Conclusion: the 520 floor (2,978 m3) is the same order of magnitude as the required volume (5,187 m3) but lower; the roughly 2,209 m3 gap mainly comes from flood-compensation volume and per-subcatchment detention (each subcatchment meets its own floor plus compensation, so the sum exceeds a single whole-site calculation). Entering the gap as compensation in the conservative estimate reproduces the required volume; the design volume of 6,402 m3 is about 1.23x the requirement, inside the reported 1.20-1.28 safety-factor range. A screening estimate should therefore keep compensation/subcatchment headroom and not rely on the 520 floor alone for submission.",
+ caseLoad:"Load case parameters into the conservative estimate (with gap compensation)",
+ regCards:[
+  {t:"Water Act Articles 83-7 to 83-10 (outflow control)",b:"Where land development increases runoff, the obligor must submit an outflow-control plan and may build only after approval; a planning report is required at the planning stage. Review, supervision, completion inspection and penalties are in the same chapter (Articles 83-2 to 83-13).",u:LINKS.waterAct,s:200},
+  {t:"Review, supervision and exemption rules",b:"Defines the development types that must file a plan/planning report (21 types), area thresholds (generally 1 ha and above; new buildings in urban-plan areas 0.2 ha and above), acceptance and forwarding, review and approval, construction supervision, completion inspection and exemptions. The Ministry of Economic Affairs law-system link returns curl 403 (scripted fetching blocked); open it in a browser.",u:LINKS.reviewRules,s:403},
+  {t:"Review criteria and peak-flow method (amended 2025-09-05)",b:"Point 14 simplified criteria: 1 to under 2 ha; 2-5 ha where the receiving drainage passes the 10-year peak with gravity outflow; and permit-exempt agriculture/forestry/fishery/livestock or ground-mounted solar. Detention at least 520 m3/ha and 10-year outflow at most 0.16 m3/s/ha; below 1 ha the receiving-drainage check is waived. Rainwater detention capacity below 2 ha may offset the required volume. Point 15: at 1 ha and above, do not alter existing drainage function or create embankment effects.",u:LINKS.criteria,s:200},
+  {t:"General criteria (non-simplified cases)",b:"Post-development 2-, 5- and 10-year peak flows must not exceed the pre-development peaks; detention volume is obtained by hydraulic routing with a safety factor of at least 1.2, with checks on receiving drainage, embankment effects and flood-risk transfer.",u:LINKS.criteria,s:200},
+  {t:"Threshold summary",b:"General development at 1 ha and above files a plan (planning report at the planning stage); new buildings in urban-plan areas are covered from 0.2 ha (simplified format/criteria below 1 ha; some cities offer alternative detention routes - follow local announcements). Local rules can be stricter, for example New Taipei reviews 0.1-1 ha cases separately.",u:LINKS.taichung,s:200},
+  {t:"Taoyuan review practice",b:"Taoyuan adds sewer planning and road utility space, flood-potential analysis, and outflow-control module checks. Review is completed within 90 working days from delivery to the commissioned association, in at most three rounds; revisions follow the association deadline.",u:LINKS.taoyuan,s:200},
+  {t:"Open-source routing concepts",b:"No mature Taiwan outflow-control application platform was found on GitHub. EPA SWMM (public domain) and PySWMM (MIT) informed the storage-routing concept only; this platform is an independent implementation and copies no code.",u:LINKS.swmm,s:200}
+ ]
+}};
+const v2=()=>V2[lang];
+let activeTab="check",regQuery="",caseData=null,thrResult=null,estResult=null;
+let thrState={area:1.5,cat:"general",stage:"construction",q10:false,grav:true};
+let estState={area:5,cPre:0.45,cPost:0.95,intensity:100,p24:"",tc:20,safety:1.2,comp:0};
+let docChecks=[];
+try{docChecks=JSON.parse(localStorage.getItem("taiwan-outflow-check-docs")||"[]");}catch(e){docChecks=[];}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+function showTab(id){
+ activeTab=id;
+ document.querySelectorAll(".tabPanel").forEach(el=>{el.hidden=el.id!=="tab-"+id;});
+ document.querySelectorAll("#tabNav button").forEach(b=>b.classList.toggle("on",b.dataset.tab===id));
+}
+function renderTabs(){
+ $("tabNav").innerHTML=v2().tabs.map(([id,label])=>`<button type="button" data-tab="${id}">${esc(label)}</button>`).join("");
+ document.querySelectorAll("#tabNav button").forEach(b=>b.addEventListener("click",()=>showTab(b.dataset.tab)));
+ showTab(activeTab);
+}
+function renderReg(){
+ const q=regQuery.trim().toLowerCase();
+ const cards=v2().regCards.filter(c=>!q||(c.t+" "+c.b).toLowerCase().includes(q));
+ let h=`<section class="card"><h2>${esc(v2().regTitle)}</h2><div class="hint">${esc(v2().regHint)}</div>
+ <div class="row"><input id="regSearch" type="search" placeholder="${esc(v2().searchPh)}" value="${esc(regQuery)}"></div>
+ <div class="regGrid">${cards.map(c=>`<article class="regCard"><h3>${esc(c.t)}</h3><p>${esc(c.b)}</p>
+ <p><a href="${c.u}" target="_blank" rel="noopener">${esc(v2().openLink)}</a> <span class="hint">${c.s===403?esc(v2().curl403):esc(v2().curlOk)}</span></p></article>`).join("")}</div></section>`;
+ h+=`<section class="card"><h2>${esc(v2().thrTitle)}</h2><div class="hint">${esc(v2().thrHint)}</div>
+ <div class="grid">
+ <label><span>${esc(v2().thrArea)}</span><input id="thrArea" type="number" step="0.1" min="0.01" value="${thrState.area}"></label>
+ <label><span>${esc(v2().thrCat)}</span><select id="thrCat">${v2().cats.map(([v,l])=>`<option value="${v}"${thrState.cat===v?" selected":""}>${esc(l)}</option>`).join("")}</select></label>
+ <label><span>${esc(v2().thrStage)}</span><select id="thrStage">${v2().stages.map(([v,l])=>`<option value="${v}"${thrState.stage===v?" selected":""}>${esc(l)}</option>`).join("")}</select></label>
+ <label class="chk"><input id="thrQ10" type="checkbox"${thrState.q10?" checked":""}><span>${esc(v2().thrQ10)}</span></label>
+ <label class="chk"><input id="thrGrav" type="checkbox"${thrState.grav?" checked":""}><span>${esc(v2().thrGrav)}</span></label>
+ </div><div class="row noprint"><button class="btn" id="thrRun" type="button">${esc(v2().thrRun)}</button></div>
+ <div id="thrOut">${thrResult?thrHtml():""}</div>
+ <div class="warn">${esc(v2().thrNote)}</div></section>`;
+ $("tab-reg").innerHTML=h;
+ $("regSearch").addEventListener("input",e=>{regQuery=e.target.value;const pos=e.target.selectionStart;renderReg();const el=$("regSearch");el.focus();el.setSelectionRange(pos,pos);});
+ const sync=()=>{thrState={area:parseFloat($("thrArea").value),cat:$("thrCat").value,stage:$("thrStage").value,q10:$("thrQ10").checked,grav:$("thrGrav").checked};};
+ ["thrArea","thrCat","thrStage","thrQ10","thrGrav"].forEach(id=>$(id).addEventListener("input",sync));
+ $("thrRun").addEventListener("click",async()=>{sync();await runThreshold();});
+}
+function thrHtml(){
+ const r=thrResult;if(!r)return "";
+ let extra="";
+ if(r.floor_volume_m3!=null)extra=`<p>${esc(v2().floorCap(fmt(r.floor_volume_m3,0),fmt(r.cap_discharge_m3_s,3)))}</p>`;
+ return `<h3>${esc(v2().thrResult)}</h3><div class="kpi">
+ <div><b>${esc(r.likely_applies?v2().appliesYes:v2().appliesNo)}</b><span>${fmt(r.area_ha,2)} ha</span></div>
+ <div><b>${esc(v2().docNames[r.document]||r.document)}</b><span>${esc(v2().thrStage)}</span></div>
+ <div><b>${esc(v2().critNames[r.criteria]||r.criteria)}</b><span>520 / 0.16</span></div></div>${extra}`;
+}
+async function runThreshold(){
+ try{
+  const r=await fetch("/api/threshold",{method:"POST",headers:{"content-type":"application/json"},
+   body:JSON.stringify({area_ha:thrState.area,category:thrState.cat,stage:thrState.stage,
+    downstream_capacity_q10:thrState.q10,gravity_drainage:thrState.grav})});
+  const d=await r.json();if(!r.ok)throw new Error(d.error||("HTTP "+r.status));
+  thrResult=d;const out=$("thrOut");if(out)out.innerHTML=thrHtml();
+ }catch(e){const out=$("thrOut");if(out)out.innerHTML=`<p class="err">${esc(t().errPrefix+e.message)}</p>`;}
+}
+function renderFlow(){
+ let h=`<section class="card"><h2>${esc(v2().flowTitle)}</h2><div class="hint">${esc(v2().flowHint)}</div>
+ <ol class="flow">${v2().flow.map(([t1,b],i)=>`<li><b>${i+1}. ${esc(t1)}</b><span>${esc(b)}</span></li>`).join("")}</ol></section>`;
+ h+=`<section class="card"><h2>${esc(v2().formsTitle)}</h2><div class="hint">${esc(v2().formsHint)}</div>
+ <div class="scroll"><table><tr>${v2().formCols.map(c=>`<th>${esc(c)}</th>`).join("")}</tr>
+ ${v2().forms.map(([a,b,u,s])=>`<tr><td>${esc(a)}</td><td style="text-align:left">${esc(b)}</td>
+ <td><a href="${u}" target="_blank" rel="noopener">${esc(v2().openLink)}</a></td><td>curl ${s}<br>2026-12-25</td></tr>`).join("")}
+ </table></div></section>`;
+ $("tab-flow").innerHTML=h;
+}
+function flatDocs(){return v2().docGroups.flatMap(([g,items])=>items.map(x=>[g,x]));}
+function renderDocs(){
+ const flat=flatDocs();
+ while(docChecks.length<flat.length)docChecks.push(false);
+ const done=docChecks.slice(0,flat.length).filter(Boolean).length;
+ const pct=flat.length?Math.round(done/flat.length*100):0;
+ let idx=0;
+ const groups=v2().docGroups.map(([g,items])=>`<h3>${esc(g)}</h3><div class="docList">${
+  items.map(x=>{const i=idx++;return `<label class="chk"><input type="checkbox" data-doc="${i}"${docChecks[i]?" checked":""}><span>${esc(x)}</span></label>`;}).join("")}</div>`).join("");
+ $("tab-docs").innerHTML=`<section class="card"><h2>${esc(v2().docsTitle)}</h2><div class="hint">${esc(v2().docsHint)}</div>
+ <div class="progressWrap"><div class="progressBar" style="width:${pct}%"></div></div>
+ <p><b id="docsProgress">${esc(v2().docsProgress(done,flat.length,pct))}</b></p>${groups}
+ <div class="row noprint"><button class="btn" id="docsCsv" type="button">${esc(v2().docsCsv)}</button>
+ <button class="btn ghost" id="docsPrint" type="button">${esc(v2().docsPrint)}</button>
+ <button class="btn ghost" id="docsReset" type="button">${esc(v2().docsReset)}</button></div></section>`;
+ document.querySelectorAll("[data-doc]").forEach(el=>el.addEventListener("change",()=>{
+  docChecks[Number(el.dataset.doc)]=el.checked;
+  localStorage.setItem("taiwan-outflow-check-docs",JSON.stringify(docChecks));
+  renderDocs();
+ }));
+ $("docsCsv").addEventListener("click",()=>{
+  const rows=[["group","item","ready"],...flatDocs().map(([g,x],i)=>[g,x,docChecks[i]?"yes":"no"])];
+  download("taiwan-outflow-checklist.csv",rows.map(r=>r.map(c=>`"${String(c).replace(/"/g,'""')}"`).join(",")).join("\n"));
+ });
+ $("docsPrint").addEventListener("click",()=>window.print());
+ $("docsReset").addEventListener("click",()=>{docChecks=flatDocs().map(()=>false);
+  localStorage.setItem("taiwan-outflow-check-docs",JSON.stringify(docChecks));renderDocs();});
+}
+function estHtml(){
+ const r=estResult;if(!r)return "";
+ const gov=r.governing==="floor_520"?v2().govFloor:v2().govTri;
+ const vals=[fmt(r.conservative_volume_m3,0),fmt(r.conservative_unit_m3_ha,0),fmt(r.floor_volume_m3,0),
+  fmt(r.triangular_with_safety_m3,0),fmt(r.q_cap_simple_m3_s,3),gov];
+ let h=`<div class="kpi">${vals.map((v,i)=>`<div><b>${esc(v)}</b><span>${esc(v2().estKpi[i])}</span></div>`).join("")}</div>`;
+ h+=`<h3>${esc(v2().sensTitle)}</h3><div class="scroll"><table><tr>${v2().sensCols.map(c=>`<th>${esc(c)}</th>`).join("")}</tr>
+ ${r.sensitivity.map(s=>`<tr><td>${esc(v2().sensNames[s.case]||s.case)}</td><td>${fmt(s.c_post,2)}</td>
+ <td>${fmt(s.intensity_mm_hr,1)}</td><td>${fmt(s.triangular_with_safety_m3,0)}</td>
+ <td>${fmt(s.total_m3,0)}</td><td>${fmt(s.change_pct_vs_base,1)}%</td></tr>`).join("")}</table></div>
+ <div class="warn">${esc(v2().estNote)}</div>`;
+ return h;
+}
+function renderEst(){
+ const f=(id,label,val,step)=>`<label><span>${esc(label)}</span><input id="${id}" type="number" step="${step}" value="${val}"></label>`;
+ $("tab-est").innerHTML=`<section class="card"><h2>${esc(v2().estTitle)}</h2><div class="hint">${esc(v2().estHint)}</div>
+ <div class="grid">
+ ${f("estArea",v2().estArea,estState.area,"0.1")}${f("estCpre",v2().estCpre,estState.cPre,"0.01")}
+ ${f("estCpost",v2().estCpost,estState.cPost,"0.01")}${f("estI",v2().estI,estState.intensity,"1")}
+ ${f("estP24",v2().estP24,estState.p24,"1")}${f("estTc",v2().estTc,estState.tc,"1")}
+ ${f("estSafety",v2().estSafety,estState.safety,"0.05")}${f("estComp",v2().estComp,estState.comp,"10")}
+ </div><div class="row noprint"><button class="btn" id="estRun" type="button">${esc(v2().estRun)}</button>
+ <button class="btn ghost" id="estSync" type="button">${esc(v2().estSync)}</button></div>
+ <div id="estOut">${estHtml()}</div></section>`;
+ const sync=()=>{estState={area:parseFloat($("estArea").value),cPre:parseFloat($("estCpre").value),
+  cPost:parseFloat($("estCpost").value),intensity:$("estI").value,p24:$("estP24").value,
+  tc:parseFloat($("estTc").value),safety:parseFloat($("estSafety").value),comp:parseFloat($("estComp").value)||0};};
+ ["estArea","estCpre","estCpost","estI","estP24","estTc","estSafety","estComp"]
+  .forEach(id=>$(id).addEventListener("input",sync));
+ $("estRun").addEventListener("click",async()=>{sync();await runEstimate();});
+ $("estSync").addEventListener("click",async()=>{
+  estState={area:num("area"),cPre:num("cPre"),cPost:0.95,intensity:num("intensity"),p24:"",
+   tc:num("tcPost"),safety:Math.max(1.2,num("safety")||1.2),comp:estState.comp||0};
+  renderEst();await runEstimate();
+ });
+}
+async function runEstimate(){
+ try{
+  const body={area_ha:estState.area,c_pre:estState.cPre,c_post:estState.cPost,
+   tc_post_min:estState.tc,safety_factor:estState.safety,compensation_m3:estState.comp||0};
+  if(estState.intensity!==""&&estState.intensity!=null&&!isNaN(parseFloat(estState.intensity)))
+   body.intensity_mm_hr=parseFloat(estState.intensity);
+  if(estState.p24!==""&&estState.p24!=null&&!isNaN(parseFloat(estState.p24)))
+   body.rain24_mm=parseFloat(estState.p24);
+  const r=await fetch("/api/estimate",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(body)});
+  const d=await r.json();if(!r.ok)throw new Error(d.error||("HTTP "+r.status));
+  estResult=d;const out=$("estOut");if(out)out.innerHTML=estHtml();
+ }catch(e){const out=$("estOut");if(out)out.innerHTML=`<p class="err">${esc(t().errPrefix+e.message)}</p>`;}
+}
+function renderCase(){
+ if(!caseData){$("tab-case").innerHTML=`<section class="card"><h2>${esc(v2().caseTitle)}</h2></section>`;return;}
+ const c=caseData,max=Math.max(c.design_m3,c.required_m3,c.floor_520_m3);
+ const bar=(label,v,color)=>`<div class="barRow"><span>${esc(label)}</span>
+  <div class="barTrack"><div class="barFill" style="width:${(v/max*100).toFixed(1)}%;background:${color}"></div></div>
+  <b>${fmt(v,0)} m3</b></div>`;
+ const rows=v2().caseRows(c);
+ $("tab-case").innerHTML=`<section class="card"><h2>${esc(v2().caseTitle)}</h2><div class="hint">${esc(v2().caseHint)}</div>
+ ${bar(rows[1][0],c.floor_520_m3,"#38bdf8")}${bar(rows[3][0],c.required_m3,"#fbbf24")}${bar(rows[4][0],c.design_m3,"#2dd4bf")}
+ <div class="scroll"><table><tr>${v2().caseCols.map(x=>`<th>${esc(x)}</th>`).join("")}</tr>
+ ${rows.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td style="text-align:left">${esc(r[2])}</td></tr>`).join("")}</table></div>
+ <p class="hint">${esc(v2().caseExplain)}</p>
+ <p><a href="${LINKS.casePdf}" target="_blank" rel="noopener">${esc(v2().openLink)}</a>
+ <span class="hint">${esc(v2().curlOk)}</span></p>
+ <div class="row noprint"><button class="btn" id="caseLoad" type="button">${esc(v2().caseLoad)}</button></div></section>`;
+ $("caseLoad").addEventListener("click",async()=>{
+  estState={area:c.area_ha,cPre:0.45,cPost:0.95,intensity:100,p24:"",tc:20,safety:1.2,
+   comp:Math.round(c.gap_required_minus_floor_m3)};
+  renderEst();showTab("est");await runEstimate();
+ });
+}
+function renderV2(){renderTabs();renderReg();renderFlow();renderDocs();renderEst();renderCase();}
+async function initV2(){
+ try{caseData=await (await fetch("/api/case")).json();}catch(e){caseData=null;}
+ renderCase();runThreshold();runEstimate();
+}
+
+// applyLang renders v2 tabs too (renderV2 defined above).
+applyLang();recalc();initV2();
 </script>
 </body>
 </html>

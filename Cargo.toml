@@ -1,8 +1,8 @@
 [package]
 name = "taiwan-outflow-check"
-version = "1.0.0"
+version = "2.0.0"
 edition = "2021"
-description = "Taiwan development outflow-control check: rational-method pre/post peak flow, allowable discharge, triangular-hydrograph detention volume, level-pool routing and pump checks (Rust axum)"
+description = "Taiwan outflow-control plan application assistant: regulations and threshold judgement, application flow and forms, document checklist, conservative detention estimate, case validation, rational-method check, level-pool routing and pump checks (Rust axum)"
 license = "MIT"
 
 [features]
