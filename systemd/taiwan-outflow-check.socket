@@ -1,0 +1,8 @@
+[Unit]
+Description=Taiwan Development Outflow-Control Check (Rust axum) socket
+
+[Socket]
+ListenStream=127.0.0.1:8905
+
+[Install]
+WantedBy=sockets.target

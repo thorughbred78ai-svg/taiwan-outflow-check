@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>台灣開發出流檢核工具</title>
+<link rel="icon" href="data:,">
+<style>
+:root{--bg:#0b1622;--card:#122334;--card2:#0f1e2e;--ink:#e8f1f8;--mut:#9db4c6;--acc:#38bdf8;--acc2:#2dd4bf;--warn:#fbbf24;--bad:#f87171;--line:#1e3a52}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif;background:linear-gradient(180deg,#0b1622,#0d1d2e);color:var(--ink)}
+header{padding:22px 20px 8px;max-width:1180px;margin:0 auto;display:flex;justify-content:space-between;align-items:flex-start;gap:16px}
+h1{margin:0;font-size:26px;letter-spacing:.02em}
+.sub{color:var(--mut);margin-top:6px;font-size:14px;line-height:1.6;max-width:860px}
+#langBtn{background:var(--card);color:var(--acc);border:1px solid var(--line);border-radius:999px;padding:7px 16px;cursor:pointer;font-weight:700;flex:none}
+main{max-width:1180px;margin:0 auto;padding:14px 20px 40px;display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:18px}
+.card h2{margin:0 0 4px;font-size:18px}
+.card h3{margin:16px 0 6px;font-size:15px;color:var(--acc)}
+.hint{color:var(--mut);font-size:13px;line-height:1.65}
+.warn{border-left:4px solid var(--warn);background:#2a2110;padding:10px 12px;border-radius:8px;font-size:13px;line-height:1.65;color:#fde68a;margin-top:12px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:12px;margin-top:12px}
+label{font-size:13px;color:var(--mut);display:grid;gap:5px}
+input,select{background:var(--card2);color:var(--ink);border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:14px;width:100%}
+input:focus,select:focus{outline:2px solid var(--acc);outline-offset:1px}
+table{border-collapse:collapse;width:100%;font-size:13px;margin-top:10px}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:right;font-variant-numeric:tabular-nums}
+th{background:#16304a;color:#cfe7f7;text-align:center}
+td:first-child,th:first-child{text-align:left}
+.scroll{overflow:auto;max-height:420px}
+.btn{background:var(--acc);color:#06283d;border:0;border-radius:9px;padding:9px 16px;font-weight:700;cursor:pointer}
+.btn.ghost{background:transparent;color:var(--acc);border:1px solid var(--acc)}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:12px}
+.kpi{display:grid;grid-template-columns:repeat(auto-fit,minmax(165px,1fr));gap:12px;margin-top:12px}
+.kpi div{background:var(--card2);border:1px solid var(--line);border-radius:12px;padding:12px}
+.kpi b{font-size:21px;color:var(--acc2);display:block}
+.kpi b.bad{color:var(--bad)}
+.kpi span{color:var(--mut);font-size:12px;line-height:1.5;display:block}
+.pass{color:var(--acc2);font-weight:700}.fail{color:var(--bad);font-weight:700}
+code{background:#0a1826;padding:2px 6px;border-radius:6px;color:#7dd3fc}
+pre{background:#0a1826;border:1px solid var(--line);border-radius:10px;padding:12px;overflow:auto;font-size:12.5px;line-height:1.6}
+ol{line-height:1.85;font-size:14px;padding-left:22px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:12.5px;color:var(--mut);margin-top:8px}
+.legend i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:5px}
+footer{max-width:1180px;margin:0 auto;padding:0 20px 34px;color:var(--mut);font-size:12.5px;line-height:1.7}
+.err{color:#fca5a5;font-size:13px;min-height:18px}
+svg{width:100%;height:auto;display:block}
+@media(max-width:640px){h1{font-size:21px}header{flex-direction:column}}
+@media print{
+ body{background:#fff;color:#111}
+ header,main,footer{max-width:none}
+ .card{background:#fff;border-color:#999;break-inside:avoid}
+ .hint,.sub,footer,.kpi span{color:#333}
+ .kpi div{background:#fff;border-color:#999}
+ th{background:#eee;color:#111}th,td{border-color:#999}
+ input,select{background:#fff;color:#111;border-color:#999}
+ #langBtn,.btn,.noprint{display:none!important}
+ .warn{background:#fff8e1;color:#333}
+ pre{background:#fff;color:#111}
+}
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1 data-i18n="title"></h1>
+    <div class="sub" data-i18n="subtitle"></div>
+  </div>
+  <button id="langBtn" type="button">EN</button>
+</header>
+<main>
+  <section class="card">
+    <h2 data-i18n="inTitle"></h2>
+    <div class="hint" data-i18n="inHint"></div>
+    <div class="grid">
+      <label><span data-i18n="area"></span><input id="area" type="number" step="0.1" min="0.01" value="5"></label>
+      <label><span data-i18n="cPre"></span><input id="cPre" type="number" step="0.01" min="0.01" max="1" value="0.45"></label>
+      <label><span data-i18n="cPost"></span><input id="cPost" type="number" step="0.01" min="0.01" max="1" value="0.85"></label>
+      <label><span data-i18n="intensity"></span><input id="intensity" type="number" step="1" min="1" value="100"></label>
+      <label><span data-i18n="tcPre"></span><input id="tcPre" type="number" step="1" min="1" value="30"></label>
+      <label><span data-i18n="tcPost"></span><input id="tcPost" type="number" step="1" min="1" value="15"></label>
+      <label><span data-i18n="allowMode"></span><select id="allowMode">
+        <option value="pre_peak" selected data-i18n="allowPre"></option>
+        <option value="unit" data-i18n="allowUnit"></option>
+        <option value="direct" data-i18n="allowDirect"></option>
+      </select></label>
+      <label><span data-i18n="allowUnitVal"></span><input id="allowUnitVal" type="number" step="0.01" min="0" value="0.12"></label>
+      <label><span data-i18n="allowDirectVal"></span><input id="allowDirectVal" type="number" step="0.01" min="0" value="0.63"></label>
+      <label><span data-i18n="recession"></span><input id="recession" type="number" step="0.01" min="0.1" value="1.67"></label>
+      <label><span data-i18n="safety"></span><input id="safety" type="number" step="0.05" min="1" value="1"></label>
+    </div>
+    <p class="hint" data-i18n="cRef"></p>
+    <div class="warn" data-i18n="regWarn"></div>
+    <div class="err" id="errBox"></div>
+  </section>
+
+  <section class="card">
+    <h2 data-i18n="peakTitle"></h2>
+    <div class="hint" data-i18n="peakHint"></div>
+    <div class="kpi">
+      <div><b id="kQpre">-</b><span data-i18n="kQpre"></span></div>
+      <div><b id="kQpost">-</b><span data-i18n="kQpost"></span></div>
+      <div><b id="kQallow">-</b><span data-i18n="kQallow"></span></div>
+      <div><b id="kExcess">-</b><span data-i18n="kExcess"></span></div>
+      <div><b id="kVreq">-</b><span data-i18n="kVreq"></span></div>
+      <div><b id="kVunit">-</b><span data-i18n="kVunit"></span></div>
+    </div>
+    <div id="hydroChart"></div>
+    <div class="legend" id="hydroLegend"></div>
+  </section>
+
+  <section class="card">
+    <h2 data-i18n="pondTitle"></h2>
+    <div class="hint" data-i18n="pondHint"></div>
+    <div class="grid">
+      <label><span data-i18n="pondL"></span><input id="pondL" type="number" step="1" min="0.1" value="20"></label>
+      <label><span data-i18n="pondW"></span><input id="pondW" type="number" step="1" min="0.1" value="15"></label>
+      <label><span data-i18n="pondZ"></span><input id="pondZ" type="number" step="0.1" min="0" value="1.5"></label>
+      <label><span data-i18n="pondDepth"></span><input id="pondDepth" type="number" step="0.1" min="0.1" value="2"></label>
+      <label><span data-i18n="orificeD"></span><input id="orificeD" type="number" step="0.05" min="0" value="0.45"></label>
+      <label><span data-i18n="orificeCd"></span><input id="orificeCd" type="number" step="0.01" min="0.1" max="1" value="0.62"></label>
+      <label><span data-i18n="orificeInv"></span><input id="orificeInv" type="number" step="0.1" min="0" value="0"></label>
+      <label><span data-i18n="weirCrest"></span><input id="weirCrest" type="number" step="0.1" min="0" value="1.7"></label>
+      <label><span data-i18n="weirLen"></span><input id="weirLen" type="number" step="0.5" min="0" value="2"></label>
+      <label><span data-i18n="weirCw"></span><input id="weirCw" type="number" step="0.05" min="0.1" value="1.7"></label>
+    </div>
+    <div class="kpi">
+      <div><b id="kPeakOut">-</b><span data-i18n="kPeakOut"></span></div>
+      <div><b id="kMaxDepth">-</b><span data-i18n="kMaxDepth"></span></div>
+      <div><b id="kFreeboard">-</b><span data-i18n="kFreeboard"></span></div>
+      <div><b id="kCapacity">-</b><span data-i18n="kCapacity"></span></div>
+      <div><b id="kDrawdown">-</b><span data-i18n="kDrawdown"></span></div>
+      <div><b id="kVerdict">-</b><span data-i18n="kVerdict"></span></div>
+    </div>
+    <div class="scroll"><table id="checkTable"></table></div>
+  </section>
+
+  <section class="card">
+    <h2 data-i18n="pumpTitle"></h2>
+    <div class="hint" data-i18n="pumpHint"></div>
+    <div class="grid">
+      <label><span data-i18n="pumpUnit"></span><input id="pumpUnit" type="number" step="0.05" min="0.01" value="0.35"></label>
+      <label><span data-i18n="pumpInstalled"></span><input id="pumpInstalled" type="number" step="1" min="1" value="3"></label>
+      <label><span data-i18n="pumpStandby"></span><input id="pumpStandby" type="number" step="1" min="0" value="1"></label>
+      <label><span data-i18n="pumpTarget"></span><input id="pumpTarget" type="number" step="1" min="1" value="24"></label>
+    </div>
+    <div class="scroll"><table id="pumpTable"></table></div>
+  </section>
+
+  <section class="card">
+    <h2 data-i18n="scenTitle"></h2>
+    <div class="hint" data-i18n="scenHint"></div>
+    <div class="row noprint">
+      <button class="btn" id="addScen" type="button" data-i18n="addScen"></button>
+      <button class="btn ghost" id="clearScen" type="button" data-i18n="clearScen"></button>
+    </div>
+    <div class="scroll"><table id="scenTable"></table></div>
+  </section>
+
+  <section class="card">
+    <h2 data-i18n="reportTitle"></h2>
+    <ol id="steps"></ol>
+    <div class="row noprint">
+      <button class="btn" id="csvReport" type="button" data-i18n="csvReport"></button>
+      <button class="btn ghost" id="printReport" type="button" data-i18n="printReport"></button>
+    </div>
+    <h3 data-i18n="apiTitle"></h3>
+    <pre id="apiDoc"></pre>
+  </section>
+</main>
+<footer><span data-i18n="footer"></span></footer>
+
+<script>
+const I18N={
+zh:{
+ title:"台灣開發出流檢核工具",
+ subtitle:"開發前/後合理化公式尖峰流量、允許放流量檢核、三角入流歷線滯洪量體估算、level-pool 滯洪池演算（水位-面積-孔口/堰放流）、抽水機台數檢核與多情境比較。設計雨量強度可手動輸入，或由同系列 taiwan-idf（8902）取得後填入。",
+ inTitle:"1. 集水區與允許放流量",
+ inHint:"Q = C·I·A / 360（Q：m³/s，I：mm/hr，A：公頃）。I 為設計重現期、集流時間 Tc 對應之強度；正式案件應依主管機關核定之降雨參數與重現期選取（可用 taiwan-idf 以 Horner 公式估算後填入）。",
+ area:"集水面積 A（公頃）",cPre:"開發前逕流係數 C（0–1）",cPost:"開發後逕流係數 C（0–1）",
+ intensity:"設計雨量強度 I（mm/hr，手動輸入）",tcPre:"開發前集流時間 Tc（分）",tcPost:"開發後集流時間 Tc（分）",
+ allowMode:"允許放流量 Qa 訂定方式",allowPre:"開發前尖峰流量（逕流零增量概念）",allowUnit:"單位面積允許放流量 × 面積",allowDirect:"直接輸入 Qa",
+ allowUnitVal:"單位允許放流量（m³/s/公頃）",allowDirectVal:"允許放流量 Qa（m³/s）",
+ recession:"入流歷線退水比（tb = Tc×(1+退水比)）",safety:"滯洪量體安全係數（≥1）",
+ cRef:"逕流係數參考範圍（教科書/規劃常用值，僅供初估，須依適用規範與土地利用核定）：綠地/農地 0.30–0.50、住宅 0.50–0.70、商業/工業 0.70–0.90、不透水鋪面/屋頂 0.85–0.95。退水比預設 1.67（SCS 三角單位歷線 tb = 2.67·tp，USDA 公共領域方法）。",
+ regWarn:"法規概念：水利法第七章之一「逕流分擔與出流管制」（第 83-2 至 83-13 條，2018 年增訂）及「出流管制計畫書與規劃書審核監督及免辦認定辦法」「出流管制計畫書與規劃書檢核基準及洪峰流量計算方法」。實務上 Qa 依聯外排水路通洪能力與重現期（如 Q10/Q5/Q2）等訂定，各縣市標準與門檻不一且可能修正；本工具參數皆可調整、不宣稱符合任何審查標準，正式送審前請向主管機關確認並經專業技師簽證檢核。",
+ peakTitle:"2. 尖峰流量與滯洪量體（三角歷線法）",
+ peakHint:"入流歷線：尖峰為開發後 Q、到峰時間 tp = 開發後 Tc、基期 tb = tp×(1+退水比)。所需滯洪量體為歷線高出 Qa 之部分（相似三角形）：V = 0.5·tb·(Qp−Qa)²/Qp，再乘安全係數。",
+ kQpre:"開發前尖峰 Q（m³/s）",kQpost:"開發後尖峰 Q（m³/s）",kQallow:"允許放流量 Qa（m³/s）",
+ kExcess:"超出 Qa（m³/s）/ 需削減率",kVreq:"所需滯洪量體（m³）",kVunit:"單位面積量體（m³/公頃）",
+ inflow:"入流歷線",outflow:"演算出流",allowLine:"允許放流量 Qa",
+ pondTitle:"3. 滯洪池與出流工（level-pool 演算）",
+ pondHint:"矩形池底 L×W、邊坡 z（水平:垂直），水面面積 A(h)=(L+2zh)(W+2zh)、蓄水量 S(h)=LWh+z(L+W)h²+(4/3)z²h³。出流：孔口 Qo=Cd·Ao·√(2g·max(h−ho,0))（Cd 預設 0.62，教科書常用值）＋堰 Qw=Cw·Lw·max(h−hw,0)^1.5（Cw 預設 1.7，SI 寬頂堰近似）。演算以 dS/dt=I−O 梯形法逐步求解水深（概念同 EPA SWMM 蓄水單元，SWMM 為 public domain；本工具為獨立實作，未複製 GPL 程式碼）。",
+ pondL:"池底長 L（m）",pondW:"池底寬 W（m）",pondZ:"邊坡 z（H:V，0=垂直壁）",pondDepth:"設計水深（m）",
+ orificeD:"孔口直徑（m，0=無）",orificeCd:"孔口流量係數 Cd",orificeInv:"孔口中心高（m，距池底）",
+ weirCrest:"堰頂高（m，距池底）",weirLen:"堰長（m，0=無）",weirCw:"堰流量係數 Cw（SI）",
+ kPeakOut:"演算尖峰出流（m³/s）",kMaxDepth:"最高水深（m）",kFreeboard:"出水高餘裕（m）",
+ kCapacity:"設計水深容量（m³）",kDrawdown:"退水至 0.01m 時間（分）",kVerdict:"綜合檢核（出流/水深/量體）",
+ checkItem:"檢核項目",checkValue:"計算值",checkLimit:"限值",checkResult:"結果",
+ chkOutflow:"尖峰出流 ≤ Qa",chkDepth:"最高水深 ≤ 設計水深",chkVolume:"池容量 ≥ 所需量體",
+ pass:"通過",fail:"未通過",noDetention:"開發後尖峰未超過 Qa，無需滯洪（仍請確認法規適用性）",
+ pumpTitle:"4. 抽水機檢核",
+ pumpHint:"以 Qa 為所需抽排能力（重力放流不足或需抽排時之初估）：值勤容量 =（安裝台數 − 備援台數）× 單機容量；排空時間 = 所需量體 / 值勤容量，與目標退水時間比較。實際抽水站設計另須考量揚程、泵曲線、啟停水位與備援規定。",
+ pumpUnit:"單機容量（m³/s）",pumpInstalled:"安裝台數",pumpStandby:"備援台數",pumpTarget:"目標退水時間（小時）",
+ pumpItem:"項目",pumpValue:"值",
+ pumpReq:"所需抽排能力 Qa（m³/s）",pumpDuty:"值勤台數 / 值勤容量（m³/s）",pumpNeeded:"所需總台數（含備援）",
+ pumpCapOk:"值勤容量 ≥ Qa",pumpEmpty:"排空所需量體時間（小時）",pumpDrawOk:"排空時間 ≤ 目標",
+ scenTitle:"5. 多情境比較",
+ scenHint:"調整輸入後按「加入目前情境」保存快照，可比較不同 C、I、Qa、池體與出流工組合。情境僅存於本頁，重新整理後清除。",
+ addScen:"加入目前情境",clearScen:"清除情境",
+ scenCols:["情境","A(ha)","C前→後","I(mm/hr)","Q後(m³/s)","Qa(m³/s)","所需量體(m³)","尖峰出流(m³/s)","最高水深(m)","檢核"],
+ scenEmpty:"尚無情境。",scenName:"情境",
+ reportTitle:"6. 檢核報告與 API",
+ csvReport:"匯出檢核報告 CSV",printReport:"列印報告",apiTitle:"API（JSON）",
+ footer:"創作者：HHHuang。授權：MIT。本工具僅供規劃與初估檢核參考，不取代主管機關公告標準、核定參數與專業技師之設計判斷；不宣稱符合出流管制審查。",
+ errPrefix:"計算失敗：",
+ steps:(s)=>[
+  `合理化公式：開發前 Q = ${s.cPre}×${s.i}×${s.area}/360 = ${s.qPre} m³/s；開發後 Q = ${s.cPost}×${s.i}×${s.area}/360 = ${s.qPost} m³/s（增加 ${s.incPct}%）。I 應依核定降雨參數與設計重現期選取。`,
+  `允許放流量 Qa = ${s.qAllow} m³/s（訂定方式：${s.mode}）。實務依聯外排水路通洪能力與主管機關標準訂定，各縣市不一。`,
+  `三角入流歷線：tp = 開發後 Tc = ${s.tp} 分、tb = tp×(1+${s.rec}) = ${s.tb} 分；所需滯洪量體 V = 0.5×tb×(Qp−Qa)²/Qp×安全係數 = ${s.vReq} m³（${s.vUnit} m³/公頃）。`,
+  `Level-pool 演算：尖峰出流 ${s.peakOut} m³/s（${s.peakOutT} 分）、最高水深 ${s.maxDepth} m、出水高餘裕 ${s.freeboard} m、退水時間 ${s.drawdown} 分。`,
+  `抽水機：值勤容量 ${s.pumpDuty} m³/s、所需總台數 ${s.pumpNeeded}、排空時間 ${s.pumpEmpty} 小時。`,
+  `檢核結論（初估）：${s.verdict}。正式案件須依出流管制檢核基準以核定雨型/歷線演算，並經專業技師簽證。`
+ ]
+},
+en:{
+ title:"Taiwan Development Outflow-Control Check",
+ subtitle:"Pre/post-development rational-method peak flow, allowable-discharge check, triangular-hydrograph detention volume, level-pool pond routing (stage-area-orifice/weir), pump-unit check and multi-scenario comparison. Enter the design rainfall intensity manually, or take it from the companion taiwan-idf tool (port 8902).",
+ inTitle:"1. Catchment and allowable discharge",
+ inHint:"Q = C*I*A / 360 (Q in m3/s, I in mm/hr, A in hectares). I is the intensity for the design return period at the time of concentration Tc; for real cases use parameters and return periods adopted by the competent authority (taiwan-idf can estimate I from the Horner formula).",
+ area:"Catchment area A (ha)",cPre:"Pre-development runoff coeff. C (0-1)",cPost:"Post-development runoff coeff. C (0-1)",
+ intensity:"Design intensity I (mm/hr, manual entry)",tcPre:"Pre-development Tc (min)",tcPost:"Post-development Tc (min)",
+ allowMode:"Allowable discharge Qa basis",allowPre:"Pre-development peak (zero runoff increase)",allowUnit:"Unit-area allowable x area",allowDirect:"Direct Qa entry",
+ allowUnitVal:"Unit allowable discharge (m3/s/ha)",allowDirectVal:"Allowable discharge Qa (m3/s)",
+ recession:"Hydrograph recession ratio (tb = Tc*(1+ratio))",safety:"Detention safety factor (>=1)",
+ cRef:"Reference runoff-coefficient ranges (textbook/planning values for preliminary estimates only; confirm against the applicable standard and land use): green/agricultural 0.30-0.50, residential 0.50-0.70, commercial/industrial 0.70-0.90, impervious pavement/roof 0.85-0.95. Default recession ratio 1.67 (SCS triangular unit hydrograph, tb = 2.67 tp; USDA public-domain method).",
+ regWarn:"Regulatory context: Chapter 7-1 of Taiwan's Water Act, Runoff Sharing and Outflow Control (Articles 83-2 to 83-13, added 2018), plus the outflow-control plan review rules and the review criteria / peak-flow calculation method. In practice Qa is set from the receiving drainage capacity and return period (for example Q10/Q5/Q2); standards and thresholds differ by city/county and may be amended. Every parameter here is adjustable and this tool does not claim compliance with any review standard; confirm with the competent authority and a licensed professional engineer before formal submission.",
+ peakTitle:"2. Peak flow and detention volume (triangular hydrograph)",
+ peakHint:"Inflow hydrograph: peak = post-development Q, time to peak tp = post-development Tc, base time tb = tp*(1+recession ratio). Required detention is the hydrograph volume above Qa (similar triangles): V = 0.5*tb*(Qp-Qa)^2/Qp, times the safety factor.",
+ kQpre:"Pre-development peak Q (m3/s)",kQpost:"Post-development peak Q (m3/s)",kQallow:"Allowable discharge Qa (m3/s)",
+ kExcess:"Excess over Qa (m3/s) / reduction needed",kVreq:"Required detention volume (m3)",kVunit:"Unit detention volume (m3/ha)",
+ inflow:"Inflow hydrograph",outflow:"Routed outflow",allowLine:"Allowable Qa",
+ pondTitle:"3. Detention pond and outlet (level-pool routing)",
+ pondHint:"Rectangular bottom L x W with side slope z (H:V): surface area A(h)=(L+2zh)(W+2zh), storage S(h)=LWh+z(L+W)h^2+(4/3)z^2h^3. Outlet: orifice Qo=Cd*Ao*sqrt(2g*max(h-ho,0)) (default Cd 0.62, textbook value) plus weir Qw=Cw*Lw*max(h-hw,0)^1.5 (default Cw 1.7, SI broad-crested approximation). Routing solves dS/dt=I-O stepwise (trapezoidal) for depth, the same concept as US EPA SWMM storage units (SWMM is public domain; this is an independent implementation with no GPL code).",
+ pondL:"Bottom length L (m)",pondW:"Bottom width W (m)",pondZ:"Side slope z (H:V, 0=vertical)",pondDepth:"Design depth (m)",
+ orificeD:"Orifice diameter (m, 0=none)",orificeCd:"Orifice discharge coeff. Cd",orificeInv:"Orifice centre height (m above bottom)",
+ weirCrest:"Weir crest height (m above bottom)",weirLen:"Weir length (m, 0=none)",weirCw:"Weir coefficient Cw (SI)",
+ kPeakOut:"Routed peak outflow (m3/s)",kMaxDepth:"Maximum depth (m)",kFreeboard:"Freeboard remaining (m)",
+ kCapacity:"Capacity at design depth (m3)",kDrawdown:"Drawdown to 0.01 m (min)",kVerdict:"Overall check (outflow/depth/volume)",
+ checkItem:"Check",checkValue:"Computed",checkLimit:"Limit",checkResult:"Result",
+ chkOutflow:"Peak outflow <= Qa",chkDepth:"Max depth <= design depth",chkVolume:"Pond capacity >= required volume",
+ pass:"Pass",fail:"Fail",noDetention:"Post-development peak does not exceed Qa; no detention needed (still confirm regulatory applicability)",
+ pumpTitle:"4. Pump check",
+ pumpHint:"Uses Qa as the required pumping capacity (preliminary estimate where gravity discharge is insufficient or pumping is required): duty capacity = (installed - standby) x unit capacity; emptying time = required volume / duty capacity, compared with the target drawdown time. Real pump-station design must also cover head, pump curves, start/stop levels and standby rules.",
+ pumpUnit:"Unit capacity (m3/s)",pumpInstalled:"Installed units",pumpStandby:"Standby units",pumpTarget:"Target drawdown time (hr)",
+ pumpItem:"Item",pumpValue:"Value",
+ pumpReq:"Required capacity Qa (m3/s)",pumpDuty:"Duty units / duty capacity (m3/s)",pumpNeeded:"Total units required (incl. standby)",
+ pumpCapOk:"Duty capacity >= Qa",pumpEmpty:"Emptying time for required volume (hr)",pumpDrawOk:"Emptying time <= target",
+ scenTitle:"5. Scenario comparison",
+ scenHint:"Adjust inputs and press Add current scenario to save a snapshot; compare combinations of C, I, Qa, pond and outlet. Scenarios live only in this page and clear on reload.",
+ addScen:"Add current scenario",clearScen:"Clear scenarios",
+ scenCols:["Scenario","A (ha)","C pre->post","I (mm/hr)","Q post (m3/s)","Qa (m3/s)","Required vol. (m3)","Peak outflow (m3/s)","Max depth (m)","Check"],
+ scenEmpty:"No scenarios yet.",scenName:"Scenario",
+ reportTitle:"6. Check report and API",
+ csvReport:"Export check report CSV",printReport:"Print report",apiTitle:"API (JSON)",
+ footer:"Creator: HHHuang. License: MIT. For planning and preliminary checking only; this tool does not replace standards announced by the competent authority, adopted parameters, or a licensed engineer's judgement, and does not claim compliance with outflow-control review.",
+ errPrefix:"Calculation failed: ",
+ steps:(s)=>[
+  `Rational method: pre-development Q = ${s.cPre}*${s.i}*${s.area}/360 = ${s.qPre} m3/s; post-development Q = ${s.cPost}*${s.i}*${s.area}/360 = ${s.qPost} m3/s (${s.incPct}% increase). Choose I from adopted rainfall parameters and the design return period.`,
+  `Allowable discharge Qa = ${s.qAllow} m3/s (basis: ${s.mode}). In practice Qa follows the receiving drainage capacity and the competent authority's standard, which differ by city/county.`,
+  `Triangular inflow hydrograph: tp = post-development Tc = ${s.tp} min, tb = tp*(1+${s.rec}) = ${s.tb} min; required detention V = 0.5*tb*(Qp-Qa)^2/Qp*safety factor = ${s.vReq} m3 (${s.vUnit} m3/ha).`,
+  `Level-pool routing: peak outflow ${s.peakOut} m3/s at ${s.peakOutT} min, maximum depth ${s.maxDepth} m, freeboard ${s.freeboard} m, drawdown ${s.drawdown} min.`,
+  `Pumps: duty capacity ${s.pumpDuty} m3/s, total units required ${s.pumpNeeded}, emptying time ${s.pumpEmpty} hr.`,
+  `Preliminary verdict: ${s.verdict}. Formal cases require routing with the adopted design storm/hydrograph under the outflow-control review criteria, certified by a licensed professional engineer.`
+ ]
+}};
+let lang=localStorage.getItem("taiwan-outflow-check-lang")||"zh";
+let last=null,lastReq=null,scenarios=[];
+const $=id=>document.getElementById(id);
+const t=()=>I18N[lang];
+const fmt=(v,d=3)=>v==null||!isFinite(v)?"-":Number(v).toLocaleString("en-US",{minimumFractionDigits:d,maximumFractionDigits:d});
+const num=id=>parseFloat($(id).value);
+
+function buildReq(){
+ return {area_ha:num("area"),c_pre:num("cPre"),c_post:num("cPost"),intensity_mm_hr:num("intensity"),
+  tc_pre_min:num("tcPre"),tc_post_min:num("tcPost"),allowable_mode:$("allowMode").value,
+  allowable_unit_m3_s_ha:num("allowUnitVal"),allowable_direct_m3_s:num("allowDirectVal"),
+  recession_ratio:num("recession"),safety_factor:num("safety"),
+  pond:{bottom_length_m:num("pondL"),bottom_width_m:num("pondW"),side_slope_z:num("pondZ"),design_depth_m:num("pondDepth")},
+  outlet:{orifice_diameter_m:num("orificeD"),orifice_cd:num("orificeCd"),orifice_invert_m:num("orificeInv"),
+   weir_crest_m:num("weirCrest"),weir_length_m:num("weirLen"),weir_cw:num("weirCw")},
+  pump:{unit_capacity_m3_s:num("pumpUnit"),installed_units:parseInt($("pumpInstalled").value,10),
+   standby_units:parseInt($("pumpStandby").value,10),target_drawdown_hr:num("pumpTarget")},
+  dt_min:1};
+}
+let timer=null;
+function schedule(){clearTimeout(timer);timer=setTimeout(recalc,180);}
+async function recalc(){
+ try{
+  lastReq=buildReq();
+  const r=await fetch("/api/check",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify(lastReq)});
+  const data=await r.json();
+  if(!r.ok)throw new Error(data.error||("HTTP "+r.status));
+  last=data;$("errBox").textContent="";render();
+ }catch(e){$("errBox").textContent=t().errPrefix+e.message;}
+}
+function pf(ok){return `<span class="${ok?"pass":"fail"}">${ok?t().pass:t().fail}</span>`;}
+function render(){
+ if(!last)return;
+ const p=last.peak_flow,d=last.detention,r=last.routing,pu=last.pump,c=last.checks;
+ $("kQpre").textContent=fmt(p.q_pre_m3_s);$("kQpost").textContent=fmt(p.q_post_m3_s);
+ $("kQallow").textContent=fmt(p.q_allow_m3_s);
+ $("kExcess").textContent=fmt(p.excess_over_allow_m3_s)+" / "+fmt(p.reduction_needed_pct,1)+"%";
+ $("kExcess").className=p.excess_over_allow_m3_s>0?"bad":"";
+ $("kVreq").textContent=fmt(d.required_volume_m3,1);$("kVunit").textContent=fmt(d.unit_volume_m3_ha,1);
+ $("kPeakOut").textContent=fmt(r.peak_outflow_m3_s);
+ $("kPeakOut").className=c.peak_outflow_within_allowable?"":"bad";
+ $("kMaxDepth").textContent=fmt(r.max_depth_m,2);
+ $("kMaxDepth").className=c.max_depth_within_design?"":"bad";
+ $("kFreeboard").textContent=fmt(r.freeboard_m,2);
+ $("kFreeboard").className=r.freeboard_m>=0?"":"bad";
+ $("kCapacity").textContent=fmt(d.pond_capacity_at_design_depth_m3,1);
+ $("kDrawdown").textContent=r.drawdown_time_min==null?"-":fmt(r.drawdown_time_min,0);
+ $("kVerdict").textContent=c.overall_ok?t().pass:t().fail;
+ $("kVerdict").className=c.overall_ok?"":"bad";
+ let h=`<tr><th>${t().checkItem}</th><th>${t().checkValue}</th><th>${t().checkLimit}</th><th>${t().checkResult}</th></tr>`;
+ h+=`<tr><td>${t().chkOutflow}</td><td>${fmt(r.peak_outflow_m3_s)}</td><td>${fmt(p.q_allow_m3_s)}</td><td>${pf(c.peak_outflow_within_allowable)}</td></tr>`;
+ h+=`<tr><td>${t().chkDepth}</td><td>${fmt(r.max_depth_m,2)}</td><td>${fmt(lastReq.pond.design_depth_m,2)}</td><td>${pf(c.max_depth_within_design)}</td></tr>`;
+ h+=`<tr><td>${t().chkVolume}</td><td>${fmt(d.pond_capacity_at_design_depth_m3,1)}</td><td>${fmt(d.required_volume_m3,1)}</td><td>${pf(c.pond_volume_sufficient)}</td></tr>`;
+ if(p.no_detention_needed)h+=`<tr><td colspan="4">${t().noDetention}</td></tr>`;
+ $("checkTable").innerHTML=h;
+ let ph=`<tr><th>${t().pumpItem}</th><th>${t().pumpValue}</th><th>${t().checkResult}</th></tr>`;
+ ph+=`<tr><td>${t().pumpReq}</td><td>${fmt(pu.required_discharge_m3_s)}</td><td></td></tr>`;
+ ph+=`<tr><td>${t().pumpDuty}</td><td>${pu.duty_units} / ${fmt(pu.duty_capacity_m3_s)}</td><td></td></tr>`;
+ ph+=`<tr><td>${t().pumpNeeded}</td><td>${pu.units_required_total}</td><td></td></tr>`;
+ ph+=`<tr><td>${t().pumpCapOk}</td><td>${fmt(pu.duty_capacity_m3_s)} / ${fmt(pu.required_discharge_m3_s)}</td><td>${pf(pu.capacity_ok)}</td></tr>`;
+ ph+=`<tr><td>${t().pumpEmpty}</td><td>${pu.emptying_time_hr==null?"-":fmt(pu.emptying_time_hr,2)}</td><td></td></tr>`;
+ ph+=`<tr><td>${t().pumpDrawOk}</td><td>${pu.emptying_time_hr==null?"-":fmt(pu.emptying_time_hr,2)} / ${fmt(lastReq.pump.target_drawdown_hr,1)}</td><td>${pf(pu.drawdown_ok)}</td></tr>`;
+ $("pumpTable").innerHTML=ph;
+ renderChart();renderScen();renderSteps();
+}
+function renderChart(){
+ const r=last.routing,p=last.peak_flow,d=last.detention;
+ const xMax=Math.max(d.base_time_min*1.6,r.peak_outflow_time_min*1.4,60);
+ const pts=r.series.filter(s=>s.t_min<=xMax);
+ const W=900,H=320,ml=56,mr=16,mt=14,mb=42;
+ const ymax=Math.max(p.q_post_m3_s,p.q_allow_m3_s,r.peak_outflow_m3_s)*1.12||1;
+ const X=v=>ml+(v/xMax)*(W-ml-mr),Y=v=>H-mb-(v/ymax)*(H-mt-mb);
+ let svg=`<svg viewBox="0 0 ${W} ${H}" role="img">`;
+ for(let g=0;g<=4;g++){const v=ymax*g/4,y=Y(v);
+  svg+=`<line x1="${ml}" y1="${y}" x2="${W-mr}" y2="${y}" stroke="#1e3a52"/><text x="${ml-6}" y="${y+4}" fill="#9db4c6" font-size="11" text-anchor="end">${fmt(v,2)}</text>`;}
+ for(let g=0;g<=6;g++){const v=xMax*g/6;
+  svg+=`<text x="${X(v)}" y="${H-mb+18}" fill="#9db4c6" font-size="11" text-anchor="middle">${fmt(v,0)}</text>`;}
+ svg+=`<text x="${(W+ml)/2}" y="${H-4}" fill="#9db4c6" font-size="12" text-anchor="middle">min</text>`;
+ svg+=`<text x="14" y="${H/2}" fill="#9db4c6" font-size="12" text-anchor="middle" transform="rotate(-90 14 ${H/2})">m3/s</text>`;
+ const line=(key,color)=>`<polyline points="${pts.map(s=>X(s.t_min)+","+Y(s[key])).join(" ")}" fill="none" stroke="${color}" stroke-width="2.4"/>`;
+ svg+=line("inflow_m3_s","#38bdf8")+line("outflow_m3_s","#2dd4bf");
+ svg+=`<line x1="${ml}" y1="${Y(p.q_allow_m3_s)}" x2="${W-mr}" y2="${Y(p.q_allow_m3_s)}" stroke="#fbbf24" stroke-width="2" stroke-dasharray="7 5"/>`;
+ $("hydroChart").innerHTML=svg+"</svg>";
+ $("hydroLegend").innerHTML=
+  `<span><i style="background:#38bdf8"></i>${t().inflow}</span>`+
+  `<span><i style="background:#2dd4bf"></i>${t().outflow}</span>`+
+  `<span><i style="background:#fbbf24"></i>${t().allowLine}</span>`;
+}
+function renderScen(){
+ let h="<tr>"+t().scenCols.map(c=>`<th>${c}</th>`).join("")+"</tr>";
+ if(!scenarios.length)h+=`<tr><td colspan="${t().scenCols.length}">${t().scenEmpty}</td></tr>`;
+ scenarios.forEach((s,i)=>{
+  h+=`<tr><td>${t().scenName} ${i+1}</td><td>${fmt(s.req.area_ha,2)}</td>`+
+   `<td>${fmt(s.req.c_pre,2)}->${fmt(s.req.c_post,2)}</td><td>${fmt(s.req.intensity_mm_hr,0)}</td>`+
+   `<td>${fmt(s.res.peak_flow.q_post_m3_s)}</td><td>${fmt(s.res.peak_flow.q_allow_m3_s)}</td>`+
+   `<td>${fmt(s.res.detention.required_volume_m3,1)}</td><td>${fmt(s.res.routing.peak_outflow_m3_s)}</td>`+
+   `<td>${fmt(s.res.routing.max_depth_m,2)}</td><td>${pf(s.res.checks.overall_ok)}</td></tr>`;
+ });
+ $("scenTable").innerHTML=h;
+}
+function modeLabel(){
+ const m=lastReq.allowable_mode;
+ return m==="pre_peak"?t().allowPre:m==="unit"?t().allowUnit:t().allowDirect;
+}
+function renderSteps(){
+ const p=last.peak_flow,d=last.detention,r=last.routing,pu=last.pump;
+ const s={cPre:lastReq.c_pre,cPost:lastReq.c_post,i:lastReq.intensity_mm_hr,area:lastReq.area_ha,
+  qPre:fmt(p.q_pre_m3_s),qPost:fmt(p.q_post_m3_s),incPct:fmt(p.increase_pct,1),
+  qAllow:fmt(p.q_allow_m3_s),mode:modeLabel(),tp:fmt(d.time_to_peak_min,0),rec:lastReq.recession_ratio,
+  tb:fmt(d.base_time_min,1),vReq:fmt(d.required_volume_m3,1),vUnit:fmt(d.unit_volume_m3_ha,1),
+  peakOut:fmt(r.peak_outflow_m3_s),peakOutT:fmt(r.peak_outflow_time_min,0),
+  maxDepth:fmt(r.max_depth_m,2),freeboard:fmt(r.freeboard_m,2),
+  drawdown:r.drawdown_time_min==null?"-":fmt(r.drawdown_time_min,0),
+  pumpDuty:fmt(pu.duty_capacity_m3_s),pumpNeeded:pu.units_required_total,
+  pumpEmpty:pu.emptying_time_hr==null?"-":fmt(pu.emptying_time_hr,2),
+  verdict:last.checks.overall_ok?t().pass:t().fail};
+ $("steps").innerHTML=t().steps(s).map(x=>`<li>${x}</li>`).join("");
+}
+function applyLang(){
+ document.documentElement.lang=lang==="zh"?"zh-Hant":"en";
+ document.title=t().title;
+ document.querySelectorAll("[data-i18n]").forEach(el=>{el.textContent=t()[el.dataset.i18n];});
+ $("langBtn").textContent=lang==="zh"?"EN":"ZH";
+ $("apiDoc").textContent=[
+  "GET  /api/health",
+  "GET  /api/defaults",
+  'POST /api/check  {"area_ha":5,"c_pre":0.45,"c_post":0.85,"intensity_mm_hr":100,',
+  '  "tc_pre_min":30,"tc_post_min":15,"allowable_mode":"pre_peak",',
+  '  "pond":{"bottom_length_m":20,"bottom_width_m":15,"side_slope_z":1.5,"design_depth_m":2},',
+  '  "outlet":{"orifice_diameter_m":0.45,"orifice_cd":0.62,"orifice_invert_m":0,',
+  '            "weir_crest_m":1.7,"weir_length_m":2,"weir_cw":1.7},',
+  '  "pump":{"unit_capacity_m3_s":0.35,"installed_units":3,"standby_units":1,"target_drawdown_hr":24}}'
+ ].join("\n");
+ render();
+}
+function download(name,text){
+ const a=document.createElement("a");
+ a.href=URL.createObjectURL(new Blob(["\ufeff"+text],{type:"text/csv;charset=utf-8"}));
+ a.download=name;a.click();URL.revokeObjectURL(a.href);
+}
+$("csvReport").addEventListener("click",()=>{
+ if(!last)return;
+ const p=last.peak_flow,d=last.detention,r=last.routing,pu=last.pump,c=last.checks;
+ const rows=[
+  ["section","item","value","unit"],
+  ["input","area_ha",lastReq.area_ha,"ha"],["input","c_pre",lastReq.c_pre,"-"],
+  ["input","c_post",lastReq.c_post,"-"],["input","intensity_mm_hr",lastReq.intensity_mm_hr,"mm/hr"],
+  ["input","tc_pre_min",lastReq.tc_pre_min,"min"],["input","tc_post_min",lastReq.tc_post_min,"min"],
+  ["input","allowable_mode",lastReq.allowable_mode,"-"],
+  ["input","recession_ratio",lastReq.recession_ratio,"-"],["input","safety_factor",lastReq.safety_factor,"-"],
+  ["peak","q_pre",p.q_pre_m3_s.toFixed(4),"m3/s"],["peak","q_post",p.q_post_m3_s.toFixed(4),"m3/s"],
+  ["peak","q_allow",p.q_allow_m3_s.toFixed(4),"m3/s"],["peak","excess_over_allow",p.excess_over_allow_m3_s.toFixed(4),"m3/s"],
+  ["detention","base_time_min",d.base_time_min.toFixed(2),"min"],
+  ["detention","required_volume",d.required_volume_m3.toFixed(2),"m3"],
+  ["detention","unit_volume",d.unit_volume_m3_ha.toFixed(2),"m3/ha"],
+  ["detention","pond_capacity",d.pond_capacity_at_design_depth_m3.toFixed(2),"m3"],
+  ["routing","peak_outflow",r.peak_outflow_m3_s.toFixed(4),"m3/s"],
+  ["routing","max_depth",r.max_depth_m.toFixed(3),"m"],["routing","freeboard",r.freeboard_m.toFixed(3),"m"],
+  ["routing","drawdown_time_min",r.drawdown_time_min==null?"":r.drawdown_time_min.toFixed(1),"min"],
+  ["pump","duty_capacity",pu.duty_capacity_m3_s.toFixed(4),"m3/s"],
+  ["pump","units_required_total",pu.units_required_total,"-"],
+  ["pump","emptying_time_hr",pu.emptying_time_hr==null?"":pu.emptying_time_hr.toFixed(3),"hr"],
+  ["check","peak_outflow_within_allowable",c.peak_outflow_within_allowable,"-"],
+  ["check","max_depth_within_design",c.max_depth_within_design,"-"],
+  ["check","pond_volume_sufficient",c.pond_volume_sufficient,"-"],
+  ["check","overall_ok",c.overall_ok,"-"]];
+ scenarios.forEach((s,i)=>rows.push(["scenario_"+(i+1),"q_post/q_allow/v_req/peak_out/max_depth/overall",
+  [s.res.peak_flow.q_post_m3_s.toFixed(4),s.res.peak_flow.q_allow_m3_s.toFixed(4),
+   s.res.detention.required_volume_m3.toFixed(1),s.res.routing.peak_outflow_m3_s.toFixed(4),
+   s.res.routing.max_depth_m.toFixed(2),s.res.checks.overall_ok].join("/"),"-"]));
+ rows.push(["routing_series","t_min,inflow_m3_s,outflow_m3_s,depth_m,storage_m3","",""]);
+ r.series.forEach(s=>rows.push(["",[s.t_min,s.inflow_m3_s.toFixed(4),s.outflow_m3_s.toFixed(4),
+  s.depth_m.toFixed(3),s.storage_m3.toFixed(1)].join(","),"",""]));
+ download("taiwan-outflow-check-report.csv",rows.map(x=>x.join(",")).join("\n"));
+});
+$("printReport").addEventListener("click",()=>window.print());
+$("addScen").addEventListener("click",()=>{
+ if(!last)return;
+ scenarios.push({req:JSON.parse(JSON.stringify(lastReq)),res:last});renderScen();
+});
+$("clearScen").addEventListener("click",()=>{scenarios=[];renderScen();});
+document.querySelectorAll("input,select").forEach(el=>el.addEventListener("input",schedule));
+$("langBtn").addEventListener("click",()=>{
+ lang=lang==="zh"?"en":"zh";
+ localStorage.setItem("taiwan-outflow-check-lang",lang);
+ applyLang();
+});
+applyLang();recalc();
+</script>
+</body>
+</html>
