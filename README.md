@@ -55,7 +55,7 @@ Rust axum 單一服務（綁 `127.0.0.1:8905`，前端內嵌 binary、無外部�
 - 出流管制計畫書與規劃書審核監督及免辦認定辦法：[經濟部主管法規](https://law.moea.gov.tw/LawContent.aspx?id=GL000738)（curl 403，網站阻擋程式抓取，請以瀏覽器開啟）
 - 檢核基準及洪峰流量計算方法 114.9.5 修正（第十四、十五點）：[行政院公報 PDF](https://gazette.nat.gov.tw/EG_FileManager/eguploadpub/eg031169/ch04/type1/gov31/num7/Eg.pdf)（curl 200）。簡易基準：1 公頃以上未達 2 公頃、2~5 公頃且聯外排水達 10 年通洪並重力排水、免建照農林漁牧與地面型太陽光電，滯洪每公頃 ≥520 m³、10 年出流每公頃 ≤0.16 m³/s；一般基準開發後 2/5/10 年洪峰 ≤ 開發前、滯洪演算安全係數 ≥1.2。適用門檻一般 1 公頃以上（都市計畫新建建築 0.2 公頃以上），地方可能更嚴
 - 水利署出流管制系統專區：<https://web.wra.gov.tw/outflow/Wrap_OutflowCtrl/wra_web/topic_catalog_07.html>（curl 200）；計畫書格式附件見[法規彙編 PDF](https://www-ws.wra.gov.tw/Download.ashx?u=LzAwMS9VcGxvYWQvNDAxL3JlbGZpbGUvMC82NjE5LzhjMTMyNDU5LTFlZTItNGIxNS1hNTgyLTliMTg0ZDFhODU0Yy5wZGY%3D&n=6YCV5rWB5YiG5pOU5Ye65rWB566h5Yi25rOV6KaP5b2Z57eoKEE06ZuZ6Z2i5YiX5Y2wKS5wZGYucGRm&icon=.pdf)（curl 200）
-- 桃園市水務局審查頁：<https://wrb.tycg.gov.tw/cp.aspx?n=10847>（curl 200；90 工作日內完成審查、審查以三次為限，以現行公告為準）
+- 水務主管機關審查頁：<https://wrb.tycg.gov.tw/cp.aspx?n=10847>（curl 200；90 工作日內完成審查、審查以三次為限，以現行公告為準）
 - 案例簡報（台1線拓寬）：[水利署公開 PDF](https://web.wra.gov.tw/outflow/wrap_outflowctrl/wra_web/download/%E5%87%BA%E6%B5%81%E7%AE%A1%E5%88%B6%E5%AF%A6%E5%8B%99%E8%88%87%E6%A1%88%E4%BE%8B%28%E9%81%93%E8%B7%AF%E9%A1%9E%E5%88%A5%29.pdf)（curl 200）。GitHub 無成熟台灣出流管制申請平台；EPA SWMM（public domain）、PySWMM（MIT）僅借鑑演算概念，未複製碼
 
 預設值出處（皆為教科書/規劃參考值，可調整）：
